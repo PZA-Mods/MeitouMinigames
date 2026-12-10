@@ -25,6 +25,30 @@ public static class BarMoments
     public static bool Chain(int chain, long bestBefore) => chain >= LongChain && chain > bestBefore;
     public static bool Haul(long carried, long bestBefore) => carried >= BigHaul && carried > bestBefore;
     public static bool ChampionBeaten(int tier, bool won, bool firstWinOfTier) => won && firstWinOfTier && tier == Champion;
+
+    /// <summary>The long shot won ("gets the girl"): told with at least this on the table (a 100 stake's long shot pays 600).</summary>
+    public const long LongShotPot = 600;
+    public static bool LongShot(long pot) => pot >= LongShotPot;
+}
+
+/// <summary>At most PerDay stories a game day, so a long night at the tables never floods TWR's History (pure; one per CrawlSystem).</summary>
+public sealed class MomentCap
+{
+    public const int PerDay = 3;
+    long _day = long.MinValue;
+    int _today;
+
+    /// <summary>Stories told in the current game day.</summary>
+    public int Today => _today;
+
+    /// <summary>Takes one of the day's stories: false once PerDay are told on <paramref name="day"/>.</summary>
+    public bool Take(long day)
+    {
+        if (day != _day) { _day = day; _today = 0; }
+        if (_today >= PerDay) return false;
+        _today++;
+        return true;
+    }
 }
 
 /// <summary>TWR's WastelandApi, found by reflection (version 2 or later: Note and Report).</summary>

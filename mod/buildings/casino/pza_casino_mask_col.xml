@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<NXUSTREAM2>
+  <NxuPhysicsCollection id="pza_casino_mask_col" sdkVersion="284" nxuVersion="103">
+    <NxTriangleMeshDesc id="pza_casino_mask_col_mesh">
+      <NxSimpleTriangleMesh>
+        <points>-55.9502 -34.3592 2.0000 55.2119 -34.3592 2.0000 88.2119 -1.3592 2.0000 88.2119 27.2485 2.0000 55.2119 60.2485 2.0000 -55.9502 60.2485 2.0000 -88.9502 27.2485 2.0000 -88.9502 -1.3592 2.0000 -55.9502 -34.3592 80.0000 55.2119 -34.3592 80.0000 88.2119 -1.3592 80.0000 88.2119 27.2485 80.0000 55.2119 60.2485 80.0000 -55.9502 60.2485 80.0000 -88.9502 27.2485 80.0000 -88.9502 -1.3592 80.0000</points>
+        <triangles>1 0 4 13 14 15 1 8 0 2 9 1 3 10 2 4 11 3 5 12 4 6 13 5 7 14 6 0 15 7 0 7 6 6 5 0 5 4 0 4 3 2 2 1 4 15 8 13 8 9 13 9 10 11 11 12 9 12 13 9 1 9 8 2 10 9 3 11 10 4 12 11 5 13 12 6 14 13 7 15 14 0 8 15</triangles>
+      </NxSimpleTriangleMesh>
+    </NxTriangleMeshDesc>
+    <NxSceneDesc id="Scene_0">
+      <NxActorDesc id="pza_casino_mask_col_actor" hasBody="false">
+        <globalPose>1 0 0 0 1 0 0 0 1 0 0 0</globalPose>
+        <NxTriangleMeshShapeDesc meshData="pza_casino_mask_col_mesh">
+          <NxShapeDesc name="pza_casino_mask_col_shape">
+            <localPose>1 0 0 0 1 0 0 0 1 0 0 0</localPose>
+            <group>0</group>
+          </NxShapeDesc>
+        </NxTriangleMeshShapeDesc>
+      </NxActorDesc>
+    </NxSceneDesc>
+  </NxuPhysicsCollection>
+</NXUSTREAM2>

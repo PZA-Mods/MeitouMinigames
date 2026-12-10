@@ -11,18 +11,54 @@ using Meitou.Simulation.Population;
 
 namespace PZA.CatCrawlers;
 
-/// <summary>A host the mod places: Key names his counters and log lines ("shady", "shek").</summary>
+/// <summary>A host the mod places: Key names his counters and log lines ("shady", "shek", "casino-swamper", ...).
+/// Anchor overrides the spawn center (when a venue sits off the town marker, like the Flats Lagoon Casino); StandAt keeps a non-seated
+/// role (barman, guards) at its post instead of taking a player/dealer stool. Sealed: the post is in a place no path leads into (the
+/// casino's cashier cage, closed all round): the host is put there, not walked (TableHost.PutInside).</summary>
 public sealed record HostSpec(string Key, string Name, string Template, string Character, string Tag, string Town, string TownName, string Faction,
-    string FactionName, TableGame Game);
+    string FactionName, TableGame Game, Vector2? Anchor = null, Vector3? StandAt = null, Vector3? SitNear = null, bool Sealed = false);
 
 /// <summary>The hosts (their records live in PZACatCrawlers.mod).</summary>
 public static class Hosts
 {
+    public static readonly Vector2 CasinoCenter = new(19029f, 47325f);  // the building sits at 19020, 47325 (moved 45 to world +Z = its own right, off a tree, 2026-11-27); posts scaled x1.5 with it
     public static readonly HostSpec Shady = new("shady", "shady dealer", "10-PZACatCrawlers.mod", "9-PZACatCrawlers.mod", "pza.catcrawlers:shady-dealer",
         "18919-Newwworld.mod", "the Hub", "40551-rebirth.mod", "Trade Ninjas", TableGame.LootersRights);
     public static readonly HostSpec Shek = new("shek", "shek challenger", "20-PZACatCrawlers.mod", "19-PZACatCrawlers.mod", "pza.catcrawlers:shek-challenger",
         "1079-gamedata.base", "Squin", "11624-Dialogue (10).mod", "Shek Kingdom", TableGame.ArmWrestling);
-    public static readonly HostSpec[] All = [Shady, Shek];
+    // Flats Lagoon Tech Hunter Casino: barman, all three game hosts in one room, and two Tech Hunter guards outside the door
+    public static readonly HostSpec CasinoBarman = new("casino-barman", "casino barman", "27-PZACatCrawlers.mod", "44860-rebirth.mod", "pza.catcrawlers:casino-barman",
+        "1082-gamedata.base", "Flats Lagoon", "1233-gamedata.base", "Tech Hunters", TableGame.None, CasinoCenter, new Vector3(19066f, 153.3f, 47355f));   // just behind the counter (building-local 30, -46: the counter's back edge is -41.6 since 2026-11-30, the shelves' front -54.4), in talking reach across it (user 2026-11-28: he was out of reach)
+    public static readonly HostSpec CasinoSwamper = new("casino-swamper", "casino swamper dealer", "28-PZACatCrawlers.mod", "49317-Dialogue.mod", "pza.catcrawlers:casino-swamper",
+        "1082-gamedata.base", "Flats Lagoon", "1233-gamedata.base", "Tech Hunters", TableGame.CatCrawlers, CasinoCenter);
+    public static readonly HostSpec CasinoShady = new("casino-shady", "casino shady dealer", "10-PZACatCrawlers.mod", "9-PZACatCrawlers.mod", "pza.catcrawlers:casino-shady",
+        "1082-gamedata.base", "Flats Lagoon", "1233-gamedata.base", "Tech Hunters", TableGame.LootersRights, CasinoCenter);
+    public static readonly HostSpec CasinoShek = new("casino-shek", "casino shek challenger", "20-PZACatCrawlers.mod", "19-PZACatCrawlers.mod", "pza.catcrawlers:casino-shek",
+        "1082-gamedata.base", "Flats Lagoon", "1233-gamedata.base", "Tech Hunters", TableGame.ArmWrestling, CasinoCenter);
+    public static readonly HostSpec CasinoGuards = new("casino-guards", "casino tech hunter guards", "29-PZACatCrawlers.mod", "50387-rebirth.mod", "pza.catcrawlers:casino-guards",
+        "1082-gamedata.base", "Flats Lagoon", "1233-gamedata.base", "Tech Hunters", TableGame.None, new Vector2(18933f, 47298f), new Vector3(18933f, 148.3f, 47298f));  // x1.5 out from the building, +45 Z with it (2026-11-27)
+    // The lean-to bar's drinkers (user, 2026-11-28: "nobody's at the outside bar"): two Travellers (not Tech Hunters: the door guards
+    // are Tech Hunters and a host is told apart by his record), held at Flats Lagoon and sat on the lean-to's stools (interiors.level
+    // pza_cas_f24-27). The lean-to stands by the casino's left wall: building-local (Ogre) x -133, z -22 -> world 19042, 47192.
+    public static readonly Vector3 LeanTo = new(19042f, 148.3f, 47192f);
+    public static readonly HostSpec CasinoPatrons = new("casino-patrons", "casino lean-to patrons", "37-PZACatCrawlers.mod", "62657-Dialogue.mod",
+        "pza.catcrawlers:casino-patrons", "1082-gamedata.base", "Flats Lagoon", "1233-gamedata.base", "Tech Hunters", TableGame.None,
+        new Vector2(LeanTo.X, LeanTo.Z), SitNear: LeanTo);
+    // Overcharge's cashier (2026-11-28): a Tech Hunter shopkeeper in the cashier's cage; she sells the machine's shifts and cashes them
+    // out. The cage stands on the right wall: building-local (Ogre) x 75, z -13 -> world 19033, 47400 (behind the customer's stool).
+    // Since 2026-11-30 (user: "impossible to talk to unless I RUN THROUGH THE CAGE") the cage is furniture closed all round (walls 3 thick, no
+    // door; its inside is off the navmesh), so she is put at her post (Sealed): building-local (68.44, -12.94), the cage's use node, 2.7 inside
+    // the window wall (its outer face at 62.3). The player's Talk walks to the navmesh point nearest her: in front of the window.
+    // Since 2026-12-02 (user: cage mesh/storage collider only offers "Loot", blocking clicks on the cashier inside): place her just
+    // outside the cashier window (building-local x 57.5 -> world Z 47382.5, 4.8 units clear of the cage's outer face at 62.3).
+    // Keep Sealed: true so existing saves where she was already inside the cage move her out onto the navmesh immediately.
+    // Since 2026-12-05 the cage is TheIvoryDisaster's: its window is at one end of its front (building-local z -20.16, build_casino.py's
+    // CASHIER WINDOW line), so she stands outside that window: building-local (57.5, -20.16) -> world (19040.16, 47382.5), 5.4 clear of
+    // the cage's outer face at 62.9.
+    public static readonly HostSpec CasinoCashier = new("casino-cashier", "casino cashier", "38-PZACatCrawlers.mod", "50388-rebirth.mod",
+        "pza.catcrawlers:casino-cashier", "1082-gamedata.base", "Flats Lagoon", "1233-gamedata.base", "Tech Hunters", TableGame.Overcharge, CasinoCenter,
+        new Vector3(19040.16f, 153.3f, 47382.5f), Sealed: true);
+    public static readonly HostSpec[] All = [Shady, Shek, CasinoBarman, CasinoSwamper, CasinoShady, CasinoShek, CasinoGuards, CasinoPatrons, CasinoCashier];
 
     /// <summary>The bar keepers a host sits by: every character record named "...Barman..." or "...Bartender..." (the generic Barman, the
     /// Hub's, Squin's and Admag's own, the Swamp's, Waystations'...), found once in the game's data at load (FindBarmen); the generic
@@ -54,6 +90,14 @@ public static class ShadyDealer
         string.Equals(record, Calls.DealerRecord, StringComparison.Ordinal) ? TableGame.CatCrawlers
         : Hosts.All.FirstOrDefault(h => string.Equals(record, h.Character, StringComparison.Ordinal)) is { } h ? h.Game
         : TableGame.None;
+
+    /// <summary>The game a character of <paramref name="record"/> standing at <paramref name="at"/> hosts: as <see cref="GameOf"/>, but the
+    /// casino's games only at the casino (the cashier is a vanilla Tech Hunter shopkeeper record: the shops elsewhere stay shops).</summary>
+    public static TableGame GameAt(string record, Vector3 at)
+    {
+        var g = GameOf(record);
+        return g == TableGame.Overcharge && Vector2.Distance(new Vector2(at.X, at.Z), Hosts.CasinoCenter) >= 500f ? TableGame.None : g;
+    }
 }
 
 public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSystem? population, Meitou.Simulation.Production.ProductionSystem? seats = null)
@@ -107,7 +151,8 @@ public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSys
         var hub = data.Sites.FirstOrDefault(s => string.Equals(s.Record.Id, spec.Town, StringComparison.Ordinal));
         int faction = data.FactionIndex(spec.Faction);
         if (hub is null || faction < 0) { Log.Few($"{K}.nohub", $"{N}: not placed ({spec.TownName} {(hub is null ? "is not in this world" : "is there")}, {spec.FactionName} {(faction < 0 ? "missing" : "found")})"); return; }
-        int id = Spawn(population, world, faction, spec.Template, hub.Index, new Vector2(hub.Position.X, hub.Position.Z), 0, Ring, 200);
+        var around = spec.Anchor ?? new Vector2(hub.Position.X, hub.Position.Z);
+        int id = Spawn(population, world, faction, spec.Template, hub.Index, around, 0, Ring, 200);
         if (id < 0 || world.Platoons.Find(id) is not { } platoon)
         {
             Counters.Add($"{K}.spawn_failed");
@@ -159,16 +204,36 @@ public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSys
     {
         if (tableOpen || world.Tick < _nextSeat) return;
         _nextSeat = world.Tick + (long)MathF.Ceiling(5f / Math.Max(1e-3f, world.TickSeconds));
+        if (spec.SitNear is { } near) { TendSitters(world, near); return; }
         var table = world.Characters;
+        var anchor = spec.Anchor ?? (data?.Sites.FirstOrDefault(s => string.Equals(s.Record.Id, spec.Town, StringComparison.Ordinal)) is { } site
+            ? new Vector2(site.Position.X, site.Position.Z) : (Vector2?)null);
         int me = -1;
+        float bestD2 = float.MaxValue;
         var bars = new List<int>();
         for (int s = 0; s < table.HighWater; s++)
         {
             if (table.Cold(s) is not { } c || c.Medical is not { Dead: false, Incapacitated: false }) continue;
-            if (me < 0 && string.Equals(c.RecordId, spec.Character, StringComparison.Ordinal)) me = s;
-            else if (Hosts.Barmen.Contains(c.RecordId)) bars.Add(s);
+            if (string.Equals(c.RecordId, spec.Character, StringComparison.Ordinal))
+            {
+                var p = table.Next[s].Position;
+                float d2 = anchor is { } a ? Vector2.DistanceSquared(new Vector2(p.X, p.Z), a) : 0f;
+                // When multiple venues share a character record (e.g. Hub vs Flats Lagoon Casino), only claim the one near our venue
+                if ((spec.Anchor is null || d2 < 500f * 500f) && d2 < bestD2) { bestD2 = d2; me = s; }
+            }
+            if (Hosts.Barmen.Contains(c.RecordId)) bars.Add(s);
         }
-        if (me < 0 || bars.Count == 0) { Counters.Add(me < 0 ? $"{K}.tend.not_loaded" : $"{K}.tend.no_barman"); return; }
+        if (me < 0) { Counters.Add($"{K}.tend.not_loaded"); return; }
+        // Non-seated roles (Casino barman behind the counter, Tech Hunter guards at the door) stand at their assigned post
+        if (spec.StandAt is { } post)
+        {
+            float distPost = Vector2.Distance(new Vector2(table.Next[me].Position.X, table.Next[me].Position.Z), new Vector2(post.X, post.Z));
+            if (spec.Sealed) PutInside(world, me, post, distPost);
+            else if (s_giveOrder is not null) OrderToBar(world, me, post, distPost);
+            else if (s_engaged is not null) EngagedWalk(world, me, new Vector2(post.X, post.Z), distPost);
+            return;
+        }
+        if (bars.Count == 0) { Counters.Add($"{K}.tend.no_barman"); return; }
         // the barman nearest to him (a town with two bars: the one he is in; several towns loaded: his own)
         var mine = table.Next[me].Position;
         var at = bars.Select(b => table.Next[b].Position).OrderBy(p => Vector3.DistanceSquared(p, mine)).First();
@@ -215,6 +280,42 @@ public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSys
         else Log.Few($"{K}.noroute", $"{N}: this Meitou has neither World.GiveOrder nor CharacterCold.Engaged; he stays where he is");
     }
 
+    /// <summary>A squad that sits where it was placed (the lean-to's drinkers): every member of the record within 400 of the spot who is not
+    /// seated yet takes the nearest free seat within 45 of it (the seat API, Meitou 0.22.2+); counted and logged when it does.</summary>
+    void TendSitters(World world, Vector3 near)
+    {
+        if (seats is null || s_canSit is null || s_sitOn is null) { Counters.Add($"{K}.no_seat_api"); return; }
+        var table = world.Characters;
+        var spots = world.Fixtures.SeatSpots.Where(sp => Vector3.Distance(sp.Position, near) < 45f)
+            .OrderBy(sp => Vector3.Distance(sp.Position, near)).ToList();
+        if (spots.Count == 0)
+        {
+            Counters.Add($"{K}.no_seats");
+            var nearest = world.Fixtures.SeatSpots.OrderBy(sp => Vector3.Distance(sp.Position, near)).FirstOrDefault();
+            Log.Few($"{K}.noseats", $"{N}: no seats within 45 of the lean-to ({near.X:0}, {near.Y:0}, {near.Z:0}); nearest seat "
+                + (nearest is null ? "none" : $"at ({nearest.Position.X:0}, {nearest.Position.Y:0}, {nearest.Position.Z:0}), {Vector3.Distance(nearest.Position, near):0} away"));
+            return;
+        }
+        int seated = 0, sat = 0;
+        for (int s = 0; s < table.HighWater; s++)
+        {
+            if (table.Cold(s) is not { } c || c.Medical is not { Dead: false, Incapacitated: false }) continue;
+            if (!string.Equals(c.RecordId, spec.Character, StringComparison.Ordinal)) continue;
+            var p = table.Next[s].Position;
+            if (Vector2.Distance(new Vector2(p.X, p.Z), new Vector2(near.X, near.Z)) > 400f) continue;
+            if (table.Next[s].Task == (byte)Meitou.Simulation.Movement.CharacterTask.Operate) { seated++; continue; }
+            try
+            {
+                var task = (Meitou.Data.Gameplay.Ai.TaskType)SitRow;
+                var source = Enum.ToObject(s_sitOn.GetParameters()[4].ParameterType, (byte)Meitou.Simulation.Ai.TaskSource.Goal);
+                var free = spots.FirstOrDefault(sp => s_canSit.Invoke(seats, [world, s, sp.Id])?.ToString() == "Seated");
+                if (free is not null && s_sitOn.Invoke(seats, [world, s, free.Id, task, source])?.ToString() == "Seated") sat++;
+            }
+            catch (Exception e) { Log.Few($"{K}.seatthrow", $"{N}: seating failed ({e.GetType().Name}: {e.Message})"); return; }
+        }
+        if (sat > 0) { Counters.Add($"{K}.seated", sat); Log.Few($"{K}.sat", $"{N}: {sat} sat down at the lean-to ({seated} already seated)", 4); }
+    }
+
     /// <summary>Headless tests only: the environment variable PZA_CATCRAWLERS_TEST_NOSEAT=1 (set for crawl_run.py start)
     /// skips the seats, so the standing route (GiveOrder, or the engaged walk) runs even where a seat is free. Logged when set.</summary>
     static readonly bool TestNoSeat = Environment.GetEnvironmentVariable("PZA_CATCRAWLERS_TEST_NOSEAT") == "1";
@@ -248,6 +349,39 @@ public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSys
         string verdict = v < 0 ? answer : answer[(v + 10)..].Split(',', ' ', '}')[0];
         Counters.Add($"{K}.order." + verdict);
         Log.Few($"{K}.order", $"{N}: ordered to the bar ({far:0} away; {answer})", 5);
+    }
+
+    /// <summary>How far (units, X/Z) a sealed host may stand from her post before she is put back.</summary>
+    public const float SealedSlack = 3;
+
+    /// <summary>A sealed post (the cashier's cage, closed all round: no path leads in): she is put there, standing, facing the window (world -Z:
+    /// the cage's window faces building-local -X, and the building is turned -90 degrees), as Meitou's own debug teleport puts a character
+    /// (DebugCheats.Teleport: TaskStart.Stand, then the position), in this serial step. Inside the cage no navmesh is kept, so her own AI
+    /// cannot walk her out (a step must end on a surface, MovementSystem.EscapesToward); a walk it starts is stopped here, and she is put back
+    /// if anything moved her more than SealedSlack. Not while she fights, flees, is carried or carries. Counted and logged.</summary>
+    void PutInside(World world, int me, Vector3 post, float far)
+    {
+        var table = world.Characters;
+        bool walking = table.Next[me].Task == (byte)Meitou.Simulation.Movement.CharacterTask.GoTo;
+        if (far < SealedSlack && !walking)
+        {
+            if (!_atBar) { _atBar = true; Log.Line($"{N}: in the cage at the window"); }
+            return;
+        }
+        var cold = table.Cold(me)!;
+        if (cold.Fleeing || cold.InCombat || cold.IsImprisoned || !cold.CarriedBy.IsNone || !cold.Carrying.IsNone)
+        {
+            Counters.Add($"{K}.place.not_calm");
+            return;
+        }
+        Meitou.Simulation.Ai.TaskStart.Stand(table, me);
+        if (far < SealedSlack) { Counters.Add($"{K}.place.walk_stopped"); return; }
+        _atBar = false;
+        table.Next[me].Position = post;
+        table.Next[me].Velocity = Vector3.Zero;
+        table.Next[me].Yaw = MathF.PI;
+        Counters.Add($"{K}.place.put");
+        Log.Few($"{K}.place", $"{N}: put in the cage at the window ({far:0} away; {post.X:0}, {post.Y:0.0}, {post.Z:0})", 5);
     }
 
     /// <summary>CharacterCold.Engaged and AiMind.Engine (gone in code-mod API 3), found by name; null where they are gone.</summary>
@@ -291,4 +425,4 @@ public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSys
     }
 }
 
-public enum TableGame { None, CatCrawlers, LootersRights, ArmWrestling }
+public enum TableGame { None, CatCrawlers, LootersRights, ArmWrestling, Overcharge, Sanjin }

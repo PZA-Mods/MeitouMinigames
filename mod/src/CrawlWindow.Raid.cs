@@ -65,6 +65,8 @@ public static partial class CrawlWindow
         var r = s_raid.Start(stake, PurseShown(pub), s_rng.Next);
         if (r.Outcome == RaidOutcome.Refused) { Counters.Add("raid.start_refused"); return; }
         Send(new TableEvent(s_purse.Queue(-stake), -stake, Outcome.RaidAnte, stake, 0) { Tick = Now });
+        Sfx.Any("chip_lay", 3);
+        Sfx.Play("card_shuffle");
         AfterRaidStep(r, opening: true);
         Counters.Add("raid.start");
     }
@@ -91,7 +93,15 @@ public static partial class CrawlWindow
         PushRaid();
         s_call = RaidLine(r, opening);
         Send(new Say(s_dealer, s_call.Length > 160 ? s_call[..160] : s_call) { Tick = Now });
-        if (s_raid.LastCard != Dust.None) { s_anim = Anim.Deal; s_clock.Restart(); }
+        if (s_raid.LastCard != Dust.None) { s_anim = Anim.Deal; s_clock.Restart(); Sfx.Any("card_place", 4); }
+        switch (TurnOf(r))
+        {
+            case RaidOutcome.Loot: Sfx.Any("arc_coin_chime", 7, twoDigits: true); break;
+            case RaidOutcome.Trouble: Sfx.Play("arc_ui_back"); break;
+            case RaidOutcome.Bust: Sfx.Play(s_raid.Player == Raider.Busted ? "game_over_arcade" : "arc_fx_invert"); break;
+            case RaidOutcome.DustKing: Sfx.Any("arc_mystic_chime", 2, twoDigits: true); break;
+        }
+        if (carried > 0) Sfx.Play("coin");                         // cats carried home
         Counters.Add("raid." + r.Outcome);
     }
 

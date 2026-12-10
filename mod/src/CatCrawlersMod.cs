@@ -29,6 +29,7 @@ public sealed class CatCrawlersMod : IMod
         int art = Directory.Exists(Path.Combine(context.Folder, "art")) ? Directory.GetFiles(Path.Combine(context.Folder, "art"), "*.png").Length : 0;
         Log.Line(art >= 73 ? $"art: {art} pictures" : $"art: only {art} pictures in the mod's art folder (73 expected): cards will show blank");
 
+        context.AddSettings(Sfx.Settings);   // Settings > Mods: Table sounds on/off and volume (saved values applied before this returns)
         Log.Line($"bars: {Hosts.FindBarmen(context.Data)} bar keeper records (a host sits by the nearest)");
         context.AddSystem("pza.catcrawlers.table", b => new CrawlSystem(b.Data, b.Find<Meitou.Simulation.Population.PopulationSystem>(), b.Find<Meitou.Simulation.Production.ProductionSystem>(),
             b.Find<Meitou.Simulation.Aggro.AggroSystem>()?.Relations), SystemAnchor.End);
@@ -54,12 +55,18 @@ public sealed class CatCrawlersMod : IMod
         catch (Exception e) { Log.Line($"dealer talk: OFF (patching failed: {e.GetType().Name}: {e.Message})"); }
         try { Log.Line(DealerTalk.ApplyKeys(context.Harmony)); }
         catch (Exception e) { Log.Line($"table keys: OFF (patching failed: {e.GetType().Name}: {e.Message})"); }
+        try { Log.Line(CasinoNotForSale.Apply(context.Harmony)); }
+        catch (Exception e) { Log.Line($"casino sale: OFF (patching failed: {e.GetType().Name}: {e.Message})"); }
         PzaUi.Log = s => Log.Line(s);
-        PzaUi.EachFrame = CrawlWindow.EachFrame;
+        PzaUi.EachFrame = () => { CrawlWindow.EachFrame(); SanjinWindow.EachFrame(); };
         CrawlWindow.Setup(context);
+        SanjinWindow.Setup(context);
         PzaUi.Install(context);
         context.AddUi(new DealerMenu());
         context.AddDebugCommand("Cat Crawlers: sit at the nearest dealer's table", c => { CrawlWindow.Ask(CharacterId.None, c.Selected); return "asked"; });
+#if SANJIN   // not released yet (build.ps1 -Sanjin)
+        context.AddDebugCommand("Sanjin: play at the nearest dealer's table", c => { CrawlWindow.Ask(CharacterId.None, c.Selected, TableGame.Sanjin); return "asked"; });
+#endif
         context.AddDebugCommand("Cat Crawlers: counters to the log", _ => { Log.Line("counters: " + Counters.Dump()); return "logged"; });
     }
 }
@@ -76,11 +83,16 @@ public sealed class DealerMenu : IUiExtension
     {
         Counters.Add("menu.asked");
         if (c.Target.IsPlayer || c.Selected.Count == 0) return [];
-        var game = ShadyDealer.GameOf(c.Target.RecordId);
+        var game = ShadyDealer.GameAt(c.Target.RecordId, c.Target.Position);
         if (game == TableGame.None) return [];
         Counters.Add("menu.row_offered");
         var dealer = c.Target.Id;
         var selected = c.Selected;
-        return [new UiMenuVerb(Strings.T(game == TableGame.LootersRights ? "menu.raid" : "menu.play"), () => CrawlWindow.Ask(dealer, selected))];
+        var primary = new UiMenuVerb(Strings.T(game == TableGame.LootersRights ? "menu.raid" : game == TableGame.Overcharge ? "menu.overcharge" : "menu.play"), () => CrawlWindow.Ask(dealer, selected));
+#if SANJIN   // not released yet (build.ps1 -Sanjin)
+        if (game is TableGame.CatCrawlers or TableGame.LootersRights)
+            return [primary, new UiMenuVerb(Strings.T("menu.sanjin"), () => CrawlWindow.Ask(dealer, selected, TableGame.Sanjin))];
+#endif
+        return [primary];
     }
 }

@@ -1,5 +1,9 @@
 # PZA's Cat Crawlers & Bar Games for Meitou
 
+> **Version 0.4.0** (beta, 2026-12-05) · Steam Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3845474355
+> New in 0.4.0: the Tech Hunter Casino near Flats Lagoon, with Overcharge (a slot machine shift game at the cashier's window) and a stake in
+> the house. Casino 3D models by TheIvoryDisaster. Number keys 1-9 pick answers at every table.
+
 Three playable Kenshi bar games for [MeitouClient](https://github.com/Meitou-Modding-Ecosystem/MeitouClient) (`>=0.21.0`), built into Kenshi's own conversation-panel style with custom card and arm-wrestling art. Author: **PZA**. Licence: **GPL-3.0-or-later**.
 
 ![Cat Crawlers table](media/cat-crawlers-table.jpg)

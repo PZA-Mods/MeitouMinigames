@@ -110,7 +110,7 @@ public sealed partial class CrawlSystem
         }
         _wrestle.Note(key, day, r.Tier, won, respect);
         _dirty = true;
-        if (BarMoments.ChampionBeaten(r.Tier, won, firstWin))
+        if (BarMoments.ChampionBeaten(r.Tier, won, firstWin) && _cap.Take(Day(world)))
         {
             // The Wasteland Remembers, when installed: a History line and gossip in the table's town (WastelandLink)
             Counters.Add("twr.moment");

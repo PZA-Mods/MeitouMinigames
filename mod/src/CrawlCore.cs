@@ -26,7 +26,7 @@ public enum Call { Fish, RollBack }
 public enum Phase { Idle, Choose, Licked, Dry }
 
 /// <summary>What the last action did (for the dealer's call and the money).</summary>
-public enum Outcome { None, Dealt, Lick, Girl, Dryout, Tie, Took, Rode, Refused, RaidAnte, RaidCarried, RaidBust, WrestleStake, WrestleWon, WrestleRefund }
+public enum Outcome { None, Dealt, Lick, Girl, Dryout, Tie, Took, Rode, Refused, RaidAnte, RaidCarried, RaidBust, WrestleStake, WrestleWon, WrestleRefund, ShiftBought, ShiftPaid, StakeBought, SanjinStake, SanjinWon, SanjinPack }
 
 /// <summary>The deck: how many of each crawler are still in the crawl (index 1..7).</summary>
 public sealed class Crawl

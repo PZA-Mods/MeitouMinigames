@@ -15,7 +15,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     
     <Authors>PZA</Authors>
     <Company>PZA</Company>
@@ -26,6 +26,10 @@
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <Deterministic>true</Deterministic>
     <PathMap>$(MSBuildProjectDirectory)=PZAMeitouCatCrawlers/mod</PathMap>
+  </PropertyGroup>
+  <!-- Sanjin, the card duel, is not released yet (user, 2026-12-05): build.ps1 -Sanjin (or PZA_SANJIN=1) passes PzaSanjin=true. -->
+  <PropertyGroup Condition="'$(PzaSanjin)' == 'true'">
+    <DefineConstants>$(DefineConstants);SANJIN</DefineConstants>
   </PropertyGroup>
   <!-- Your unpacked Meitou release: pass -p:MeitouDir=..., or set it once in mod\local.props (git-ignored):
        <Project><PropertyGroup><MeitouDir>C:\path\to\Meitou-0.21.0-win-x64</MeitouDir></PropertyGroup></Project> -->

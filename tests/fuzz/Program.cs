@@ -39,6 +39,9 @@ static class Program
         .. RaidFuzz.Targets,
         .. WorldFuzz.Targets,
         .. WrestleFuzz.Targets,
+        .. OverchargeFuzz.Targets,
+        .. StakeFuzz.Targets,
+        .. SanjinFuzz.Targets,
         .. MomentsFuzz.Targets,
     ]);
 
@@ -335,8 +338,8 @@ static class Program
         using var ms = new MemoryStream();
         sys.Write(ms);
         var good = ms.ToArray();
-        var (ledger, table, raid, wrestle) = CrawlSystem.Parse(new MemoryStream(good));
-        fz.Expect(ledger is { Length: 12 } && table is null && raid is null, "a new system's save did not parse back as an empty ledger and no table");
+        var (ledger, table, raid, wrestle, shift, stake, sanjin, pouch) = CrawlSystem.Parse(new MemoryStream(good));
+        fz.Expect(ledger is { Length: 12 } && table is null && raid is null && sanjin is null && pouch is null, "a new system's save did not parse back as an empty ledger and no table");
         fz.Expect(wrestle is not null && new WrestleRecord().Load(wrestle), "a new system's save did not hold an empty wrestling record");
 
         byte[] bytes = fz.Below(3) switch
@@ -345,7 +348,9 @@ static class Program
             1 => [.. Enumerable.Range(0, fz.Below(200)).Select(_ => (byte)fz.Below(256))],
             _ => [1, 0, 0, 0, (byte)fz.Below(256), (byte)fz.Below(256), (byte)fz.Below(256), (byte)fz.Below(256), .. good.Skip(8)],
         };
-        var (l2, t2, r2, w2) = CrawlSystem.Parse(new MemoryStream(bytes));   // must not throw
+        var (l2, t2, r2, w2, s2, k2, j2, p2) = CrawlSystem.Parse(new MemoryStream(bytes));   // must not throw
+        if (j2 is not null) { fz.Expect(j2.Length <= 256, "a sanjin list past the cap"); new SanjinMatch().Load(j2); }
+        if (p2 is not null) { fz.Expect(p2.Length <= 140, "a sanjin pouch list past the cap"); new SanjinPouch().Load(p2); }
         if (w2 is not null) { fz.Expect(w2.Length <= 8 + 3 * WrestleRecord.MaxCharacters, "a wrestling list past the cap"); new WrestleRecord().Load(w2); }
         if (l2 is not null) fz.Expect(l2.Length <= 64, "a ledger list longer than the cap");
         if (t2 is not null) fz.Expect(t2.Length is > 0 and <= 64, "a table list outside the cap");
@@ -354,6 +359,8 @@ static class Program
         if (t2 is not null) t.Load(t2);
         fz.Expect((t.Pot > 0) == (t.Phase is Phase.Choose or Phase.Licked), "a parsed save left a pot without a hand");
         new Ledger().Load(l2 ?? []);
+        if (k2 is not null) { fz.Expect(k2.Length <= 8, "a stake list past the cap"); var st = new Stake(); if (st.Load(k2)) fz.Expect(st.TotalPaid <= (st.PaidThrough - st.Since) * Stake.Cut, "a parsed stake paid more than its days"); }
+        if (s2 is not null) { fz.Expect(s2.Length <= 32, "a shift list past the cap"); var sh = new Shift(); sh.Load(s2); fz.Expect(sh.Payout <= Shift.Cap, "a parsed shift pays past the cap"); }
         if (r2 is not null) { var rd = new Raid(); rd.Load(r2); fz.Expect(rd.Phase != RaidPhase.Out || rd.Player == Raider.Out || rd.Dealer == Raider.Out, "a parsed raid is out with nobody out"); }
     }
 }

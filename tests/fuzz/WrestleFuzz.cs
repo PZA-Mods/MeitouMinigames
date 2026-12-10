@@ -7,6 +7,8 @@
 //                    of the day; the sprain: stun only, never past 18, never so much the arm falls under 5, nothing on a win; respect:
 //                    a first win per tier only, never past 15 in all over any run of bouts
 //   wrestle.save     the saved record round-trips; nasty saves load as an empty record
+//   wrestle.pad      the controller's presses (BarGamesApi.Pad, for PZA's WASD & Controller Support): left / up / right are the three
+//                    prompts in order, A / X / Y are PUSH / BRACE / HOLD PUSH, down and anything else is no bout button (the list's)
 using PZA.CatCrawlers;
 using PZA.MeitouUi.Fuzz;
 
@@ -16,12 +18,17 @@ static class WrestleFuzz
     [
         new("wrestle.bout", 3000, Bout, fz =>
         {
-            foreach (var rule in new[] { "won", "lost", "refunded", "forfeit", "cap", "slip", "sequence", "surge_broken", "tap_capped", "braced", "nasty_stats" })
+            foreach (var rule in new[] { "won", "lost", "refunded", "forfeit", "cap", "slip", "sequence", "surge_broken", "tap_capped", "braced", "nasty_stats", "guardian_above_max" })
                 fz.Expect(fz.Counted(rule) > 0, $"rule '{rule}' never fired (a rule that never fires is a failed test)");
         }),
         new("wrestle.rewards", 8000, Rewards, fz =>
         {
             foreach (var rule in new[] { "xp", "xp_short", "xp_half", "xp_none_today", "sprain", "sprain_floor", "respect", "respect_capped" })
+                fz.Expect(fz.Counted(rule) > 0, $"rule '{rule}' never fired (a rule that never fires is a failed test)");
+        }),
+        new("wrestle.pad", 2000, PadMap, fz =>
+        {
+            foreach (var rule in new[] { "prompt", "push", "brace", "hold", "not_ours", "junk" })
                 fz.Expect(fz.Counted(rule) > 0, $"rule '{rule}' never fired (a rule that never fires is a failed test)");
         }),
         new("wrestle.save", 4000, SaveLoad, fz =>
@@ -31,6 +38,25 @@ static class WrestleFuzz
         }),
     ];
 
+    static readonly string[] PadInputs = ["up", "down", "left", "right", "a", "x", "y", "b", "", "A", "LEFT", " left", "menu", "z"];
+
+    /// <summary>wrestle.pad: the press-to-button table against its own model.</summary>
+    static void PadMap(PzaFuzz fz)
+    {
+        string input = PadInputs[fz.Int(0, PadInputs.Length - 1)];
+        string? got = CrawlWindow.PadButtonFor(input);
+        string? want = input switch
+        {
+            "left" => "BtnSeq" + (int)Prompt.Left, "up" => "BtnSeq" + (int)Prompt.Up, "right" => "BtnSeq" + (int)Prompt.Right,
+            "a" => "BtnPush", "x" => "BtnBrace", "y" => "BtnHold", _ => null,
+        };
+        fz.Expect(got == want, $"pad '{input}' -> {got ?? "none"}, the bout wants {want ?? "none"}");
+        fz.Count(input switch
+        {
+            "left" or "up" or "right" => "prompt", "a" => "push", "x" => "brace", "y" => "hold", "down" or "b" => "not_ours", _ => "junk",
+        });
+    }
+
     static WrestleStats Stats(PzaFuzz fz)
     {
         if (fz.Chance(0.1)) { fz.Count("nasty_stats"); return new(fz.Float(), fz.Float()); }
@@ -39,6 +65,9 @@ static class WrestleFuzz
 
     static void Bout(PzaFuzz fz)
     {
+        // the casino's top challenger is stronger than any player can be (a maxed character must out-play him, not out-stat him)
+        fz.Expect(WrestleTiers.Stats(WrestleTiers.Count).Rating > new WrestleStats(100, 100).Rating, "the top challenger is no stronger than a maxed player");
+        fz.Count("guardian_above_max");
         var b = new WrestleBout();
         int tier = fz.Int(1, WrestleTiers.Count);
         var p = Stats(fz);
@@ -168,7 +197,7 @@ static class WrestleFuzz
         }
         // the cap itself: a record near the cap never passes it
         var full = new WrestleRecord();
-        full.Load([WrestleRecord.Format, WrestleRewards.RespectCap - fz.Int(0, 2), 0, 0, 0, 0, 0, 0]);
+        full.Load([WrestleRecord.Format, WrestleRewards.RespectCap - fz.Int(0, 2), 0, 0, .. new long[WrestleTiers.Count], 0]);
         int last = WrestleRewards.Respect(true, true, 3, full.RespectGiven);
         if (last < WrestleTiers.FirstWinRespect(3)) fz.Count("respect_capped");
         fz.Expect(full.RespectGiven + last <= WrestleRewards.RespectCap, $"respect {full.RespectGiven} + {last} past the cap");
@@ -208,7 +237,22 @@ static class WrestleFuzz
         else
         {
             fz.Expect(v.RespectGiven is >= 0 and <= WrestleRewards.RespectCap && v.Won >= 0 && v.Lost >= 0, "a nasty save loaded impossible numbers");
-            fz.Expect(v.Save().SequenceEqual(bad), "a save that loaded does not save back the same");
+            if (bad[0] == 1)
+            {
+                // a format 1 record (three tiers, before the Hundred Guardian) loads and saves back as the current format: the same
+                // numbers with the fourth tier's first win off
+                fz.Count("old_format");
+                var again = v.Save();
+                fz.Expect(again[0] == WrestleRecord.Format && !v.FirstWin[3], "an old record did not move to the current format");
+                fz.Expect(again.Skip(1).Take(3).SequenceEqual(bad.Skip(1).Take(3)) && again.Skip(4 + WrestleTiers.Count).SequenceEqual(bad.Skip(4 + 3)),
+                    "an old record's numbers changed on the way to the current format");
+            }
+            else fz.Expect(v.Save().SequenceEqual(bad), "a save that loaded does not save back the same");
         }
+        // an old save as it was written before 2026-11-28 (format 1, three tiers) still loads
+        var old = new List<long> { 1, fz.Int(0, WrestleRewards.RespectCap), fz.Int(0, 50), fz.Int(0, 50), fz.Int(0, 1), fz.Int(0, 1), fz.Int(0, 1), 0 };
+        var o = new WrestleRecord();
+        fz.Expect(o.Load(old) && o.Save()[0] == WrestleRecord.Format && !o.FirstWin[3], "a format 1 save did not load");
+        fz.Count("old_format");
     }
 }

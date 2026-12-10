@@ -6,6 +6,8 @@ the terms of the GNU General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
 version. See LICENSE for the full text.
 
-All card and arm-wrestling art in mod/art is original work by PZA. No Kenshi
-dialogue text or game assets are shipped; dealer lines are read at run time
-from the player's own game installation.
+All card and arm-wrestling art in mod/art is original work by PZA.
+The exterior 3D model of the Flats Lagoon Tech Hunter Casino is by
+TheIvoryDisaster (walkable interior, neon emissive mask, collision meshes, and
+level layout by PZA). No Kenshi dialogue text or game assets are shipped;
+dealer lines are read at run time from the player's own game installation.

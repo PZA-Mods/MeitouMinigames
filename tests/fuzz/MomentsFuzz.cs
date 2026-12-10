@@ -10,6 +10,11 @@ static class MomentsFuzz
 {
     public static PzaFuzz.TargetDef[] Targets =>
     [
+        new("twr.cap", 2000, Cap, fz =>
+        {
+            fz.Expect(fz.Counted("capped") > 0, "the daily cap never held a story back");
+            fz.Expect(fz.Counted("new_day") > 0, "no new day reset the cap");
+        }),
         new("twr.moments", 6000, Evening, fz =>
         {
             foreach (var rule in new[] { "pot", "pot_small", "pot_not_best", "chain", "chain_short", "haul", "haul_small", "champion", "champion_again", "lower_tier" })
@@ -69,5 +74,24 @@ static class MomentsFuzz
                 }
             }
         }
+    }
+
+    /// <summary>A random run of days and stories: never more than MomentCap.PerDay on one day, a new day always takes again, and a refused
+    /// story is refused only because the day is full. The long shot's floor is exact.</summary>
+    static void Cap(PzaFuzz fz)
+    {
+        var cap = new MomentCap();
+        long day = fz.Int(0, 50);
+        int told = 0;
+        for (int i = 0, n = fz.Int(1, 40); i < n; i++)
+        {
+            if (fz.Chance(0.2)) { day += fz.Int(1, 3); told = 0; fz.Count("new_day"); }
+            bool took = cap.Take(day);
+            fz.Expect(took == (told < MomentCap.PerDay), $"day {day}: {told} told, take {took}");
+            if (took) told++; else fz.Count("capped");
+            fz.Expect(cap.Today == told && told <= MomentCap.PerDay, $"day {day}: Today {cap.Today}, expected {told}");
+        }
+        long pot = fz.Int(0, 2000);
+        fz.Expect(BarMoments.LongShot(pot) == (pot >= BarMoments.LongShotPot), $"long shot at {pot}");
     }
 }

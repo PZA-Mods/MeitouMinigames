@@ -104,6 +104,7 @@ public static partial class CrawlWindow
         felt.Append(Txt("lbPot2", 0.85, 0.81, 0.122, 0.055, "HCenter VCenter"));
         felt.Append(RaidWidgets());
         felt.Append(WrestleWidgets());
+        felt.Append(OverchargeWidgets());
         string table = Box("Widget", "Kenshi_FloatingPanelSkin", "TablePanel", 0, 0.196, 1, 0.485, felt.ToString());
 
         // you (as the conversation panel's PlayerPanel)
@@ -121,6 +122,7 @@ public static partial class CrawlWindow
     public static void Setup(ModContext context)
     {
         s_ctx = context;
+        Sfx.Setup(context);
         s_art = Path.Combine(context.Folder, "art");
         s_calls = new Calls(Texts, s_rng.Next);
         Window = new PzaWindow(Id, LayoutXml)
@@ -156,9 +158,9 @@ public static partial class CrawlWindow
     static void Send(SimCommand c) => s_ctx.Enqueue(c);
 
     /// <summary>The right-click row on a dealer (the menu source's choice): ask the game for a seat.</summary>
-    public static void Ask(CharacterId dealer, IReadOnlyList<CharacterId> selected)
+    public static void Ask(CharacterId dealer, IReadOnlyList<CharacterId> selected, TableGame gameOverride = TableGame.None)
     {
-        Send(new OpenTable(dealer, [.. selected], s_calls.Invite()) { Tick = Now });
+        Send(new OpenTable(dealer, [.. selected], s_calls.Invite(), gameOverride) { Tick = Now });
         Counters.Add("menu.chosen");
     }
 
@@ -178,6 +180,10 @@ public static partial class CrawlWindow
             s_boutSettled = true;
             s_holdPush = false;
             if (pub.Raid is { } savedRaid && !s_raid.Load(savedRaid)) Log.Line("the saved raid did not add up: an idle table");
+            s_oc = new Shift();
+            s_spinning = false;
+            s_hasLast = false;
+            if (pub.Shift is { } savedShift && !s_oc.Load(savedShift)) Log.Line("the saved Overcharge shift did not add up: an idle machine");
             s_purse.Reset(pub.Applied);
             s_opened = pub.Opened;
             s_sitting = false;
@@ -188,10 +194,17 @@ public static partial class CrawlWindow
         if (pub.Open && pub.Opened != s_opened)
         {
             s_opened = pub.Opened;
+            if (pub.Game == TableGame.Sanjin)
+            {
+                s_sitting = false;
+                if (Window.IsOpen) Window.Close();
+                return;
+            }
             s_sitting = true;
             (s_dealer, s_player) = (pub.Dealer, pub.Player);
             s_game = pub.Game;
-            s_call = s_game == TableGame.ArmWrestling ? Strings.T("wrestle.call.invite")
+            s_call = s_game == TableGame.Overcharge ? Strings.T(s_oc.Phase == ShiftPhase.Idle ? "oc.call.invite" : "oc.call.back")
+                : s_game == TableGame.ArmWrestling ? Strings.T("wrestle.call.invite")
                 : s_game == TableGame.LootersRights
                 ? Strings.T(s_raid.Phase == RaidPhase.Out && s_raid.Player == Raider.Out ? "raid.call.back" : "raid.call.invite")
                 : s_table.Phase == Phase.Choose ? s_calls.Face(s_table.Face) : s_calls.Invite();
@@ -200,6 +213,7 @@ public static partial class CrawlWindow
             s_highlighted = -1;
             Window.Open();
             Counters.Add("window.sat_down");
+            if (s_game != TableGame.ArmWrestling) Sfx.Play("start_chime");   // no sounds at the arm-wrestling table (user, 2026-11-28)
         }
         else if (!pub.Open && s_sitting && pub.Opened == s_opened && pub.Closed.Length > 0)
         {
@@ -208,6 +222,7 @@ public static partial class CrawlWindow
             if (Window.IsOpen) Window.Close();
             Counters.Add("window.closed_by_game");
         }
+        if (s_game == TableGame.Overcharge && (Window.IsOpen || s_spinning)) OverchargeFrame();
         if (s_game == TableGame.ArmWrestling && Window.IsOpen) WrestleFrame();
         else if (s_game == TableGame.ArmWrestling && s_bout.Phase is WrestlePhase.Countdown or WrestlePhase.Bout) WrestleLeave();   // the window closed mid-bout
         if (s_anim == Anim.Deal && s_clock.Elapsed.TotalSeconds >= DealSeconds) s_anim = Anim.None;
@@ -220,11 +235,12 @@ public static partial class CrawlWindow
     {
         Counters.Add("event." + e.Action);
         if (WrestleEvent(e.Action)) return;
+        if (OverchargeEvent(e.Action)) return;
         switch (e.Action)
         {
-            case "BtnClose": Window.Close(); return;
-            case "BtnRules": Show(s_view == View.Rules ? View.Table : View.Rules); return;
-            case "BtnLedger": Show(s_view == View.Ledger ? View.Table : View.Ledger); return;
+            case "BtnClose": Click(); Window.Close(); return;
+            case "BtnRules": Click(); Show(s_view == View.Rules ? View.Table : View.Rules); return;
+            case "BtnLedger": Click(); Show(s_view == View.Ledger ? View.Table : View.Ledger); return;
         }
         if (e.Widget != "Answers") return;
         int row = (int)MathF.Round(e.Value);
@@ -291,6 +307,8 @@ public static partial class CrawlWindow
         Counters.Add("view." + view);
     }
 
+    static void Click() { if (s_game != TableGame.ArmWrestling) Sfx.Play("button"); }
+
     static void PushState() => Send(new TableState(s_table.Save()) { Tick = Now });
 
     static void Deal(int stakeIndex)
@@ -308,6 +326,8 @@ public static partial class CrawlWindow
         Send(new Say(s_dealer, face) { Tick = Now });
         s_anim = Anim.Deal;
         s_clock.Restart();
+        Sfx.Any("chip_lay", 3);                                  // the stake down
+        if (r.FreshCrawl) Sfx.Play("card_shuffle"); else Sfx.Any("card_slide", 8);
         Counters.Add("deal.ok");
     }
 
@@ -324,6 +344,7 @@ public static partial class CrawlWindow
         Send(new Say(s_dealer, s_call) { Tick = Now });
         s_anim = Anim.Reveal;
         s_clock.Restart();
+        Sfx.Any("card_place", 4);
         Counters.Add(call == Call.Fish ? "play.fish" : "play.roll");
     }
 
@@ -342,6 +363,9 @@ public static partial class CrawlWindow
             note = s_table.Pot >= Table.HouseLimit ? Strings.T("call.limit") : Strings.TF("call.end", Strings.Name(r.Card));
         s_call = string.Join(" ", new[] { r.FreshCrawl ? Strings.T("call.fresh") : "", line, note }.Where(s => s.Length > 0));
         Send(new TableEvent(s_purse.Queue(0), 0, r.Outcome, s_table.Pot, s_table.Chain) { Tick = Now });
+        if (r.Outcome == Outcome.Girl) { Sfx.Play("arc_stamp_golden"); Sfx.Any("chips_stack", 6); }   // the long shot came in
+        else if (r.Outcome == Outcome.Lick) Sfx.Any("chips_stack", 6);
+        else Sfx.Any("card_shove", 4);                                                                   // dry: the cards swept away
         Send(new Say(s_dealer, line) { Tick = Now });
         Counters.Add("reveal." + r.Outcome);
     }
@@ -354,6 +378,8 @@ public static partial class CrawlWindow
         Send(new TableEvent(s_purse.Queue(r.Cats), r.Cats, Outcome.Took, r.Cats, chain) { Tick = Now });
         PushState();
         s_call = Strings.TF("call.took", Strings.Cats(r.Cats));
+        Sfx.Any("chips_handle", 6);
+        Sfx.Play("coin");
         Counters.Add("take");
     }
 
@@ -361,6 +387,7 @@ public static partial class CrawlWindow
     {
         var r = s_table.Ride();
         if (r.Outcome != Outcome.Rode) return;
+        Sfx.Any("card_place", 4);
         PushState();
         string face = s_calls.Face(r.Card);
         s_call = Strings.TF("call.ride", Strings.Cats(s_table.Pot), Strings.Name(r.Card)) + " " + face;
@@ -449,6 +476,8 @@ public static partial class CrawlWindow
         b.Text["MoneyLabel"] = Strings.T("money");
         b.Text["MoneyAmount"] = "c." + Strings.Cats(purse);
         if (s_game != TableGame.ArmWrestling) HideWrestleButtons(b);
+        if (s_game != TableGame.Overcharge) HideOverchargeButtons(b);
+        if (s_game == TableGame.Overcharge) { BindOvercharge(b, pub, purse); return; }
         if (s_game == TableGame.LootersRights) { BindRaid(b, pub, purse); return; }
         if (s_game == TableGame.ArmWrestling) { BindWrestle(b, pub, purse); return; }
 

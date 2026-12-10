@@ -21,10 +21,12 @@ public enum ShekMode { Steady, Telegraph, Surge, Winded }
 public enum WrestleEnd { None, Won, Lost, Refunded, Forfeit }
 public enum Prompt { Left = 0, Up = 1, Right = 2 }
 
-/// <summary>Strength and Toughness as the bout uses them (each clamped to 1..100; anything not a number counts as 1).</summary>
+/// <summary>Strength and Toughness as the bout uses them (each clamped to 1..MaxStat; anything not a number counts as 1). A player's
+/// stats stop at 100; a challenger's may go past it (the Hundred Guardian), so a maxed character still has someone to lose to.</summary>
 public readonly record struct WrestleStats(float Strength, float Toughness)
 {
-    static float C(float v) => float.IsFinite(v) ? Math.Clamp(v, 1f, 100f) : 1f;
+    public const float MaxStat = 150f;
+    static float C(float v) => float.IsFinite(v) ? Math.Clamp(v, 1f, MaxStat) : 1f;
     public float S => C(Strength);
     public float T => C(Toughness);
     public float Rating => 0.65f * S + 0.35f * T;
@@ -33,15 +35,19 @@ public readonly record struct WrestleStats(float Strength, float Toughness)
     public float Mitigation => Math.Clamp(0.35f + 0.005f * T, 0.35f, 0.75f);
 }
 
-/// <summary>The challengers (slice 1: Squin's two tiers; the third is the plan's Admag champion, not spawned yet).</summary>
+/// <summary>The challengers: Squin's table offers tiers 1-2 (the Retainer, the Warrior); the Flats Lagoon casino's tiers 3-4 (the Admag
+/// champion, and the Hundred Guardian: the user, 2026-11-28: "arm wrestling too easy to game if you have high high stats! need tougher
+/// challengers. a Hundred Guardian type" - stronger than any player can be, so a maxed character needs the grip play to win).</summary>
 public static class WrestleTiers
 {
-    public const int Count = 3;
-    public static WrestleStats Stats(int tier) => tier switch { 1 => new(22, 22), 2 => new(48, 48), 3 => new(74, 72), _ => new(22, 22) };
-    public static readonly int[][] Stakes = [[100, 200, 350], [250, 500, 1000], [500, 1000, 2000]];
+    public const int Count = 4;
+    public static WrestleStats Stats(int tier) => tier switch { 1 => new(22, 22), 2 => new(48, 48), 3 => new(74, 72), 4 => new(120, 118), _ => new(22, 22) };
+    public static readonly int[][] Stakes = [[100, 200, 350], [250, 500, 1000], [500, 1000, 2000], [1000, 2500, 5000]];
     public static int[] StakesOf(int tier) => Stakes[Math.Clamp(tier, 1, Count) - 1];
+    /// <summary>The tiers a table offers: Squin's 1-2, the casino's 3-4.</summary>
+    public static int[] AtTable(bool casino) => casino ? [3, 4] : [1, 2];
     /// <summary>Shek Kingdom respect for the first win over each tier (plan section 4).</summary>
-    public static int FirstWinRespect(int tier) => tier switch { 1 => 1, 2 => 2, 3 => 4, _ => 0 };
+    public static int FirstWinRespect(int tier) => tier switch { 1 => 1, 2 => 2, 3 => 4, 4 => 6, _ => 0 };
 }
 
 /// <summary>The tuning (balance runner: tools/balance-wrestle).</summary>
@@ -426,7 +432,8 @@ public sealed class WrestleRecord
 
     public bool IsFirstWin(int tier) => tier >= 1 && tier <= WrestleTiers.Count && !FirstWin[tier - 1];
 
-    public const long Format = 1;
+    /// <summary>2 (2026-11-28): four tiers' first wins; a format 1 record (three tiers) still loads.</summary>
+    public const long Format = 2;
 
     public long[] Save()
     {
@@ -443,10 +450,11 @@ public sealed class WrestleRecord
         Clear();
         try
         {
-            if (a is null || a.Count < 4 + WrestleTiers.Count + 1 || a[0] != Format) throw new InvalidDataException();
+            int tiers = a is null ? 0 : a[0] == 1 ? 3 : a[0] == Format ? WrestleTiers.Count : 0;
+            if (a is null || tiers == 0 || a.Count < 4 + tiers + 1) throw new InvalidDataException();
             if (a[1] < 0 || a[1] > WrestleRewards.RespectCap || a[2] < 0 || a[3] < 0) throw new InvalidDataException();
             int at = 4;
-            for (int i = 0; i < WrestleTiers.Count; i++)
+            for (int i = 0; i < tiers; i++)
             {
                 if (a[at] is not (0 or 1)) throw new InvalidDataException();
                 FirstWin[i] = a[at++] == 1;

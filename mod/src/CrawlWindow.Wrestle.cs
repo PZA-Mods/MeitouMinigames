@@ -84,6 +84,24 @@ public static partial class CrawlWindow
         return false;
     }
 
+    /// <summary>BarGamesApi.Pad: a controller press during a live bout (the prompts on the D-pad, PUSH / BRACE / HOLD PUSH on A / X / Y).</summary>
+    public static bool PadInput(string input)
+    {
+        if (!Window.IsOpen || s_game != TableGame.ArmWrestling || s_view != View.Table || s_bout.Phase != WrestlePhase.Bout) return false;
+        string? button = PadButtonFor(input);
+        if (button is null) return false;
+        Counters.Add("wrestle.pad." + input);
+        return WrestleEvent(button);
+    }
+
+    /// <summary>The bout's button a controller press stands for (null: not one of the bout's).</summary>
+    public static string? PadButtonFor(string input) => input switch
+    {
+        "left" => "BtnSeq0", "up" => "BtnSeq1", "right" => "BtnSeq2",
+        "a" => "BtnPush", "x" => "BtnBrace", "y" => "BtnHold",
+        _ => null,
+    };
+
     static void AfterInput()
     {
         if (s_bout.JustSurged || s_bout.JustSlipped) s_shakeUntil = s_wclock.Elapsed.TotalSeconds + 0.25;
@@ -175,7 +193,8 @@ public static partial class CrawlWindow
             return rows;
         }
         if (s_bout.Phase == WrestlePhase.Pinned && s_bout.PinnedLeft > 0) { rows.Add((Strings.T("ans.wait"), () => { })); return rows; }
-        for (int tier = 1; tier <= 2; tier++)
+        var offered = WrestleTiers.AtTable(CrawlSystem.Pub.AtCasino);
+        foreach (int tier in offered)
         {
             var stakes = WrestleTiers.StakesOf(tier);
             for (int i = 0; i < stakes.Length; i++)
@@ -184,7 +203,7 @@ public static partial class CrawlWindow
                 if (purse >= stakes[i]) rows.Add((Strings.TF("ans.wrestle.stake", Strings.T("wrestle.tier." + t), Strings.Cats(stakes[i])), () => WrestleStart(t, ix)));
             }
         }
-        if (purse < WrestleTiers.StakesOf(1)[0]) rows.Add((Strings.TF("ans.broke", Strings.Cats(WrestleTiers.StakesOf(1)[0])), () => { }));
+        if (purse < WrestleTiers.StakesOf(offered[0])[0]) rows.Add((Strings.TF("ans.broke", Strings.Cats(WrestleTiers.StakesOf(offered[0])[0])), () => { }));
         rows.Add((Strings.T("ans.leave"), () => Window.Close()));
         return rows;
     }
@@ -207,10 +226,11 @@ public static partial class CrawlWindow
         Image(b, "WGrit", $"w_grit_{(int)Math.Round(Math.Clamp(w.PlayerGrit, 0, 1) * 10):00}");
         b.Text["WGritLb"] = Strings.TF("wrestle.grit", (int)Math.Round(w.PlayerGrit * 100));
 
-        var shek = WrestleTiers.Stats(w.Phase == WrestlePhase.Bet ? 1 : w.Tier);
+        var offeredHere = WrestleTiers.AtTable(pub.AtCasino);
+        var shek = WrestleTiers.Stats(w.Phase == WrestlePhase.Bet ? offeredHere[0] : w.Tier);
         b.Text["WYou"] = Strings.TF("wrestle.you", (int)pub.PlayerStrength, (int)pub.PlayerToughness) + (pub.ArmHurt ? "\n" + Strings.T("wrestle.arm_hurt") : "");
         b.Text["WShek"] = w.Phase == WrestlePhase.Bet
-            ? Strings.TF("wrestle.shek.tiers", (int)WrestleTiers.Stats(1).S, (int)WrestleTiers.Stats(2).S)
+            ? Strings.TF(pub.AtCasino ? "wrestle.shek.tiers.casino" : "wrestle.shek.tiers", (int)WrestleTiers.Stats(offeredHere[0]).S, (int)WrestleTiers.Stats(offeredHere[1]).S)
             : Strings.TF("wrestle.shek", Strings.T("wrestle.tier." + w.Tier), (int)shek.S, (int)shek.T);
         b.Text["WMode"] = w.Phase switch
         {

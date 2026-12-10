@@ -209,6 +209,105 @@
             if (n < 0 || n > MaxCharacters || a.Count < at + 3 * (n - 1)) throw new InvalidDataException();
 >>>
 
+@@ CC-wrestle-old-save-lost | PZAMeitouCatCrawlers\mod\src\WrestleCore.cs | wrestle.save | a format 1 save (three tiers, before the Hundred Guardian) no longer loads
+<<<
+            int tiers = a is null ? 0 : a[0] == 1 ? 3 : a[0] == Format ? WrestleTiers.Count : 0;
+===
+            int tiers = a is null ? 0 : a[0] == Format ? WrestleTiers.Count : 0;
+>>>
+
+@@ CC-wrestle-guardian-weak | PZAMeitouCatCrawlers\mod\src\WrestleCore.cs | wrestle.bout | the stats clamp back at 100: the Hundred Guardian no stronger than a maxed player
+<<<
+    public const float MaxStat = 150f;
+===
+    public const float MaxStat = 100f;
+>>>
+
+@@ CC-pad-prompts-swapped | PZAMeitouCatCrawlers\mod\src\CrawlWindow.Wrestle.cs | wrestle.pad | the D-pad's left and right prompts swapped
+<<<
+        "left" => "BtnSeq0", "up" => "BtnSeq1", "right" => "BtnSeq2",
+===
+        "left" => "BtnSeq2", "up" => "BtnSeq1", "right" => "BtnSeq0",
+>>>
+
+@@ CC-oc-overload-keeps | PZAMeitouCatCrawlers\mod\src\OverchargeCore.cs | overcharge.shift | an overload keeps the unbanked pile
+<<<
+            Unbanked = 0; Heat = 0; _freshHeat = true;
+        }
+        PullsLeft--;
+===
+            Heat = 0; _freshHeat = true;
+        }
+        PullsLeft--;
+>>>
+
+@@ CC-oc-no-cap | PZAMeitouCatCrawlers\mod\src\OverchargeCore.cs | overcharge.shift | the cash-out is not capped
+<<<
+    public long Payout => Math.Min(Cap, BankedShift * RatePermille / 1000);
+===
+    public long Payout => BankedShift * RatePermille / 1000;
+>>>
+
+@@ CC-oc-charge-after | PZAMeitouCatCrawlers\mod\src\OverchargeCore.cs | overcharge.shift | the charge counts the pull's own heat
+<<<
+        int charge = Charge;
+        long gained = (long)r.Scrap * charge;
+===
+        int charge = Charge + r.Cores;
+        long gained = (long)r.Scrap * charge;
+>>>
+
+@@ CC-oc-wild-pearl | PZAMeitouCatCrawlers\mod\src\OverchargeCore.cs | overcharge.maths | three wilds pay nothing instead of as Pearls
+<<<
+            var kind = only ?? Sym.Pearl;
+===
+            var kind = only ?? Sym.FogPrince;
+>>>
+
+@@ CC-oc-bank-copied | PZAMeitouCatCrawlers\mod\src\OverchargeCore.cs | overcharge.shift | a round's bank is copied into the shift's, not moved
+<<<
+        BankedShift += BankedRound; BankedRound = 0;   // moved, not copied: the round's bank is the shift's now
+===
+        BankedShift += BankedRound;
+>>>
+
+@@ CC-stake-hostile-pays | PZAMeitouCatCrawlers\mod\src\StakeCore.cs | stake.run | the casino stake pays its cut while the Tech Hunters are hostile
+<<<
+        if (!friendly) return 0;
+        long pay = days * Cut;
+===
+        long pay = days * Cut;
+>>>
+
+@@ CC-stake-no-cap | PZAMeitouCatCrawlers\mod\src\StakeCore.cs | stake.run | missed days are all paid at once (no back-pay cap)
+<<<
+        long days = Math.Min(today - PaidThrough, MaxBackDays);
+===
+        long days = today - PaidThrough;
+>>>
+
+@@ SANJIN-hero-weather | PZAMeitouCatCrawlers\mod\src\SanjinCore.cs | sanjin.play | Hero is affected by weather instead of staying immune
+<<<
+        if (c.IsHero) return c.BaseStrength;
+===
+        if (c.IsHero && !Weather[r]) return c.BaseStrength;
+>>>
+
+@@ SANJIN-spy-loses-card | PZAMeitouCatCrawlers\mod\src\SanjinCore.cs | sanjin.play | Spy draws cards without placing itself on the opponent's row (breaks card conservation)
+<<<
+            Sides[foe].Rows[(int)destRow].Add(cardId);
+            Draw(actor, 2);
+===
+            Draw(actor, 2);
+>>>
+
+@@ SANJIN-save-format | PZAMeitouCatCrawlers\mod\src\SanjinCore.cs | sanjin.save | Load ignores the save format header
+<<<
+        if (a is null || a.Length < 11 || a[0] != SaveFormat) { ResetIdle(); return false; }
+===
+        if (a is null || a.Length < 11) { ResetIdle(); return false; }
+>>>
+
 @@ TWR-pot-any | PZAMeitouCatCrawlers\mod\src\WastelandLink.cs | twr.moments | a big pot is told even when it is no new best (one story per hand)
 <<<
     public static bool Pot(long pot, long biggestBefore) => pot >= BigPot && pot > biggestBefore;
@@ -228,4 +327,25 @@
     public static bool ChampionBeaten(int tier, bool won, bool firstWinOfTier) => won && firstWinOfTier && tier == Champion;
 ===
     public static bool ChampionBeaten(int tier, bool won, bool firstWinOfTier) => won && tier == Champion;
+>>>
+
+@@ TWR-no-daycap | PZAMeitouCatCrawlers\mod\src\WastelandLink.cs | twr.cap | a long night at the tables floods TWR's history (no daily cap)
+<<<
+        if (_today >= PerDay) return false;
+===
+        if (_today >= 1000) return false;
+>>>
+
+@@ TWR-cap-never-resets | PZAMeitouCatCrawlers\mod\src\WastelandLink.cs | twr.cap | a new day does not reset the cap: after three stories TWR never hears again
+<<<
+        if (day != _day) { _day = day; _today = 0; }
+===
+        if (day != _day) { _day = day; }
+>>>
+
+@@ TWR-longshot-any | PZAMeitouCatCrawlers\mod\src\WastelandLink.cs | twr.cap | every long shot is told, however small the pot
+<<<
+    public static bool LongShot(long pot) => pot >= LongShotPot;
+===
+    public static bool LongShot(long pot) => pot >= 0;
 >>>

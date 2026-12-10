@@ -1,0 +1,743 @@
+{
+ "banner_big": {
+  "box": [
+   62,
+   74,
+   544,
+   182
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   240,
+   54
+  ]
+ },
+ "btn_brass_hover": {
+  "box": [
+   206,
+   550,
+   338,
+   668
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   42
+  ]
+ },
+ "btn_brass_normal": {
+  "box": [
+   42,
+   550,
+   178,
+   670
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   42
+  ]
+ },
+ "btn_brass_pressed": {
+  "box": [
+   364,
+   550,
+   498,
+   670
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   42
+  ]
+ },
+ "btn_red_hover": {
+  "box": [
+   200,
+   696,
+   344,
+   824
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   42
+  ]
+ },
+ "btn_red_normal": {
+  "box": [
+   42,
+   702,
+   178,
+   818
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   42
+  ]
+ },
+ "btn_red_pressed": {
+  "box": [
+   364,
+   702,
+   498,
+   818
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   42
+  ]
+ },
+ "btn_teal_hover": {
+  "box": [
+   200,
+   844,
+   344,
+   974
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   42
+  ]
+ },
+ "btn_teal_normal": {
+  "box": [
+   42,
+   852,
+   178,
+   972
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   42
+  ]
+ },
+ "btn_teal_pressed": {
+  "box": [
+   364,
+   852,
+   498,
+   972
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   42
+  ]
+ },
+ "card_frame": {
+  "box": [
+   48,
+   188,
+   336,
+   580
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   96,
+   128
+  ]
+ },
+ "coin_edge": {
+  "box": [
+   1028,
+   156,
+   1044,
+   196
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   4,
+   12
+  ]
+ },
+ "coin_face": {
+  "box": [
+   878,
+   42,
+   916,
+   82
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   12,
+   12
+  ]
+ },
+ "coin_tilt": {
+  "box": [
+   752,
+   134,
+   792,
+   158
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   12,
+   8
+  ]
+ },
+ "fx_arcs": {
+  "box": [
+   624,
+   710,
+   790,
+   820
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   120,
+   80
+  ]
+ },
+ "fx_burnt": {
+  "box": [
+   996,
+   704,
+   1162,
+   822
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   120,
+   86
+  ]
+ },
+ "fx_crack_arcs": {
+  "box": [
+   624,
+   524,
+   790,
+   634
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   120,
+   80
+  ]
+ },
+ "fx_glass_dark": {
+  "box": [
+   996,
+   524,
+   1162,
+   634
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   120,
+   80
+  ]
+ },
+ "fx_puff": {
+  "box": [
+   226,
+   274,
+   380,
+   386
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   64,
+   48
+  ]
+ },
+ "fx_smoke": {
+  "box": [
+   814,
+   506,
+   978,
+   634
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   120,
+   92
+  ]
+ },
+ "fx_spark": {
+  "box": [
+   810,
+   690,
+   976,
+   820
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   120,
+   94
+  ]
+ },
+ "gauge": {
+  "box": [
+   604,
+   596,
+   896,
+   910
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   96,
+   96
+  ]
+ },
+ "gauge_needle": {
+  "box": [
+   908,
+   778,
+   972,
+   890
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   20,
+   36
+  ]
+ },
+ "lever_1": {
+  "box": [
+   596,
+   48,
+   660,
+   246
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   56,
+   104
+  ]
+ },
+ "lever_2": {
+  "box": [
+   734,
+   44,
+   822,
+   246
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   56,
+   104
+  ]
+ },
+ "lever_3": {
+  "box": [
+   888,
+   96,
+   986,
+   246
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   56,
+   104
+  ]
+ },
+ "lever_4": {
+  "box": [
+   596,
+   284,
+   710,
+   458
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   56,
+   104
+  ]
+ },
+ "lever_5": {
+  "box": [
+   734,
+   294,
+   852,
+   458
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   56,
+   104
+  ]
+ },
+ "mod_bent_gear": {
+  "box": [
+   800,
+   622,
+   960,
+   784
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_fogman_lure": {
+  "box": [
+   804,
+   68,
+   958,
+   220
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_glass_lens": {
+  "box": [
+   998,
+   632,
+   1146,
+   778
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_hiver_fuse": {
+  "box": [
+   412,
+   62,
+   572,
+   226
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_leaky_battery": {
+  "box": [
+   450,
+   314,
+   554,
+   492
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_logic_core": {
+  "box": [
+   618,
+   70,
+   764,
+   214
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_lucky_bone": {
+  "box": [
+   1002,
+   314,
+   1146,
+   484
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_magnet_coil": {
+  "box": [
+   614,
+   326,
+   764,
+   472
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_overclock_crystal": {
+  "box": [
+   406,
+   602,
+   536,
+   796
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_rusty_spring": {
+  "box": [
+   838,
+   316,
+   924,
+   480
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_shrine_bulb": {
+  "box": [
+   1026,
+   56,
+   1118,
+   228
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "mod_wire_bundle": {
+  "box": [
+   630,
+   612,
+   756,
+   790
+  ],
+  "from": "a12-tinker-cards.jpg",
+  "size": [
+   64,
+   64
+  ]
+ },
+ "plate_small": {
+  "box": [
+   28,
+   276,
+   206,
+   364
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   72,
+   36
+  ]
+ },
+ "quota_board": {
+  "box": [
+   90,
+   470,
+   512,
+   836
+  ],
+  "from": "a8-a11-banner-coins-board-overload.jpg",
+  "size": [
+   160,
+   139
+  ]
+ },
+ "reel_blur_1": {
+  "box": [
+   44,
+   50,
+   176,
+   466
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   152
+  ]
+ },
+ "reel_blur_2": {
+  "box": [
+   204,
+   50,
+   334,
+   468
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   152
+  ]
+ },
+ "reel_blur_3": {
+  "box": [
+   364,
+   50,
+   494,
+   466
+  ],
+  "from": "a4-a7-blur-lever-buttons-gauge.jpg",
+  "size": [
+   48,
+   152
+  ]
+ },
+ "sym_aicore": {
+  "box": [
+   824,
+   54,
+   1044,
+   260
+  ],
+  "from": "a2-reel-symbols-with-dustwich.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_beakthing": {
+  "box": [
+   358,
+   380,
+   634,
+   614
+  ],
+  "from": "a2-reel-symbols-with-dustwich.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_beep": {
+  "box": [
+   1102,
+   48,
+   1268,
+   286
+  ],
+  "from": "a2-reel-symbols-with-dustwich.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_cats": {
+  "box": [
+   44,
+   44,
+   282,
+   280
+  ],
+  "from": "a2-reel-symbols-with-dustwich.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_crest": {
+  "box": [
+   1292,
+   372,
+   1546,
+   632
+  ],
+  "from": "a2-reel-symbols-with-dustwich.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_dustwich": {
+  "box": [
+   36,
+   424,
+   308,
+   562
+  ],
+  "from": "a2-reel-symbols-with-dustwich.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_fogprince": {
+  "box": [
+   284,
+   104,
+   724,
+   894
+  ],
+  "from": "a2-fog-prince.png",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_greenfruit": {
+  "box": [
+   68,
+   336,
+   240,
+   628
+  ],
+  "from": "a2-reel-symbols.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_holyflame": {
+  "box": [
+   582,
+   48,
+   792,
+   298
+  ],
+  "from": "a2-reel-symbols-with-dustwich.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_packbull": {
+  "box": [
+   678,
+   328,
+   940,
+   660
+  ],
+  "from": "a2-reel-symbols.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_pearl": {
+  "box": [
+   1316,
+   54,
+   1530,
+   272
+  ],
+  "from": "a2-reel-symbols-with-dustwich.jpg",
+  "size": [
+   48,
+   48
+  ]
+ },
+ "sym_skeleton": {
+  "box": [
+   330,
+   52,
+   538,
+   286
+  ],
+  "from": "a2-reel-symbols-with-dustwich.jpg",
+  "size": [
+   48,
+   48
+  ]
+ }
+}

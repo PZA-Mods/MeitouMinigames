@@ -17,19 +17,26 @@ using Meitou.Simulation;
 namespace PZA.CatCrawlers;
 
 /// <summary>TooFar: the line the dealer says when nobody stands close (chosen by the host, so the tick rolls nothing).</summary>
-public sealed record OpenTable(CharacterId Dealer, CharacterId[] Players, string TooFar) : SimCommand;
+public sealed record OpenTable(CharacterId Dealer, CharacterId[] Players, string TooFar, TableGame GameOverride = TableGame.None) : SimCommand;
 /// <summary>Bye: the dealer's parting line ("" for none).</summary>
 public sealed record CloseTable(string Bye) : SimCommand;
 public sealed record TableEvent(long Seq, long Cats, Outcome Outcome, long Pot, int Chain) : SimCommand;
 public sealed record TableState(long[] Table) : SimCommand;
 /// <summary>The Hub's raid as numbers (Raid.Save), so the save holds a raid in play.</summary>
 public sealed record RaidState(long[] Raid) : SimCommand;
+/// <summary>Overcharge's shift as numbers (Shift.Save), so the save holds a shift in play.</summary>
+public sealed record ShiftState(long[] Shift) : SimCommand;
+/// <summary>Sanjin's match as numbers (SanjinMatch.Save), so the save holds a match in play.</summary>
+public sealed record SanjinState(long[] Sanjin) : SimCommand;
+/// <summary>Sanjin's Card Pouch as numbers (SanjinPouch.Save), so the player's x/59 collection persists in the sidecar save.</summary>
+public sealed record SanjinPouchState(long[] Pouch) : SimCommand;
 public sealed record Say(CharacterId Who, string Text) : SimCommand;
 
 /// <summary>What the window reads (immutable; swapped whole).</summary>
 public sealed record Published(int World, long Money, long Applied, bool Open, CharacterId Dealer, CharacterId Player, int Opened, string Closed,
     long[]? Table, long[] Ledger, float Distance, string DealerName = "", string PlayerName = "", TableGame Game = TableGame.None, long[]? Raid = null,
-    float PlayerStrength = 1, float PlayerToughness = 1, string PlayerRace = "", bool ArmHurt = false, long[]? Wrestle = null);
+    float PlayerStrength = 1, float PlayerToughness = 1, string PlayerRace = "", bool ArmHurt = false, long[]? Wrestle = null,
+    bool AtCasino = false, long[]? Shift = null, long[]? Stake = null, long[]? Sanjin = null, long[]? SanjinPouch = null);
 
 /// <summary>The tables' side in the world. <paramref name="data"/> / <paramref name="population"/>: the Shady Dealer's spawn at the Hub (null: no spawn).</summary>
 public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationData? data = null, Meitou.Simulation.Population.PopulationSystem? population = null,
@@ -76,12 +83,14 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
     {
         if (!s_slot.Disposed(this)) return;
         s_pub = NoWorld();
+        BarGamesApi.Clear();
         Counters.Add("world.disposed_live");
     }
 
     readonly int _world = Interlocked.Increment(ref s_worlds);
     readonly Ledger _ledger = new();
-    long[]? _table, _raid;
+    long[]? _table, _raid, _shift, _sanjin, _sanjinPouch;
+    readonly Stake _stake = new();
     TableGame _game;
     readonly Meitou.Simulation.Population.PopulationData? _data = data;
     readonly Meitou.Data.Gameplay.FactionRelations? _relations = relations;
@@ -89,6 +98,7 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
     long _applied;
     bool _open;
     CharacterId _dealer = CharacterId.None;
+    bool _atCasino;
     CharacterId[] _players = [];
     int _opened;
     string _closed = "";
@@ -118,6 +128,9 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
                 case TableEvent e: Apply(world, e); break;
                 case TableState s: _table = s.Table; break;
                 case RaidState s: _raid = s.Raid; break;
+                case ShiftState s: _shift = s.Shift; break;
+                case SanjinState s: _sanjin = s.Sanjin; break;
+                case SanjinPouchState s: _sanjinPouch = s.Pouch; break;
                 case WrestleResult r: Settle(world, r); break;
                 case Say s:
                     if (s.Text.Length > 0 && world.Characters.TryResolveNext(s.Who, out _)) world.Bark(s.Who, s.Text.Length > 160 ? s.Text[..160] : s.Text);
@@ -136,6 +149,7 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
             h.Keep(world);
             h.Tend(world, _open && _game == h.Spec.Game);
         }
+        PayCut(world);
         if (_open)
         {
             if (!Awake(world, _dealer, out var at, out string why)) Close("dealer_" + why);
@@ -149,8 +163,18 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
         Publish(world);
     }
 
+    CharacterId Player() => _players.Length > 0 ? _players[0] : CharacterId.None;
+
     void Publish(World world)
     {
+        var player = Player();
+        CharacterId[] busy = !_open ? [] :
+            !_dealer.IsNone && !player.IsNone && player != _dealer ? [_dealer, player] :
+            !_dealer.IsNone ? [_dealer] :
+            !player.IsNone ? [player] : [];
+        BarGamesApi.Publish(new BarTotals(_ledger.Hands, _ledger.Licks, _ledger.Girls, _ledger.BestChain, _ledger.BiggestPot, _ledger.Raids,
+            _ledger.RaidBusts, _ledger.RaidBest, _ledger.Staked, _ledger.Paid, _wrestle.Won, _wrestle.Lost, _wrestle.FirstWin[0], _wrestle.FirstWin[1],
+            _wrestle.FirstWin[2], _wrestle.RespectGiven, _wrestle.FirstWin[3], _ledger.Dryouts), busy);
         long money = world.Player.Money;
         var p = s_pub;
         if (!_dirty && p.World == _world && p.Money == money) return;
@@ -159,6 +183,11 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
             _ledger.Save(), _distance, world.Characters.NameOf(_dealer).Trim(), _players.Length > 0 ? world.Characters.NameOf(_players[0]).Trim() : "", _game, _raid)
         {
             Wrestle = _wrestle.Save(),
+            AtCasino = _atCasino,
+            Shift = _shift,
+            Stake = _stake.Save(),
+            Sanjin = _sanjin,
+            SanjinPouch = _sanjinPouch,
         };
         // the one at the table (arm wrestling: his Strength / Toughness for the bout, his race for the arm pictures, a hurt arm)
         if (_players.Length > 0 && world.Characters.TryResolveNext(_players[0], out int ps) && world.Characters.Cold(ps) is { } pc)
@@ -188,7 +217,7 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
                 var here = table.Next[me].Position;
                 for (int s = 0; s < table.HighWater; s++)
                 {
-                    if (table.Cold(s) is not { } c || c.IsPlayer || ShadyDealer.GameOf(c.RecordId) == TableGame.None) continue;
+                    if (table.Cold(s) is not { } c || c.IsPlayer || ShadyDealer.GameAt(c.RecordId, table.Next[s].Position) == TableGame.None) continue;
                     float dd = Vector3.Distance(table.Next[s].Position, here);
                     if (dd < best) (best, found) = (dd, table.IdOf(s));
                 }
@@ -197,7 +226,7 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
             o = o with { Dealer = found };
         }
         if (!Awake(world, o.Dealer, out var at, out string why) || table.Cold(Slot(world, o.Dealer)) is not { } cold
-            || ShadyDealer.GameOf(cold.RecordId) == TableGame.None || cold.IsPlayer)
+            || ShadyDealer.GameAt(cold.RecordId, at) == TableGame.None || cold.IsPlayer)
         {
             Counters.Add("open.refused.dealer");
             Log.Few("open.dealer", $"table refused: not a dealer who can deal ({why})");
@@ -212,14 +241,15 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
             if (o.TooFar.Length > 0) world.Bark(o.Dealer, o.TooFar);
             return;
         }
-        if (ShadyDealer.GameOf(table.Cold(Slot(world, o.Dealer))!.RecordId) == TableGame.ArmWrestling && !WrestleTableReady)
+        var resolvedGame = o.GameOverride != TableGame.None ? o.GameOverride : ShadyDealer.GameOf(table.Cold(Slot(world, o.Dealer))!.RecordId);
+        if (resolvedGame == TableGame.ArmWrestling && !WrestleTableReady)
         {
             // slice 1 in work: the arm-wrestling window is not built yet; never show the card table for the Shek
             Counters.Add("open.refused.wrestle_not_ready");
             Log.Few("open.wrestle", "table refused: arm wrestling is not playable in this build yet");
             return;
         }
-        if (ShadyDealer.GameOf(table.Cold(Slot(world, o.Dealer))!.RecordId) == TableGame.ArmWrestling && !ArmReady(world, who))
+        if (resolvedGame == TableGame.ArmWrestling && !ArmReady(world, who))
         {
             // a stump, a crushed right arm or one that is down: the Shek refuses, and no stake is taken (a prosthetic is welcome)
             Counters.Add("open.refused.arm");
@@ -231,7 +261,10 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
         _players = [who, .. _players.Where(p => p != who)];
         _open = true;
         _dealer = o.Dealer;
-        _game = ShadyDealer.GameOf(table.Cold(Slot(world, o.Dealer))!.RecordId);
+        _game = resolvedGame;
+        // the casino's tables (its Shek offers the tougher tiers 3-4): the host stands within 500 of the casino
+        var hp = table.Next[Slot(world, o.Dealer)].Position;
+        _atCasino = Vector2.Distance(new Vector2(hp.X, hp.Z), Hosts.CasinoCenter) < 500f;
         _distance = d;
         _opened++;
         _closed = "";
@@ -247,11 +280,23 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
         Log.Line($"table closed: {why}");
     }
 
+    // ---- the Wasteland's telling (TWR) and what other mods may read (BarGamesApi), 2026-11-27
+
+    readonly MomentCap _cap = new();   // at most MomentCap.PerDay stories a game day to The Wasteland Remembers
+
+    static long Day(World world) => (long)Math.Floor(Math.Max(0, world.GameHours) / 24.0);
+
     void Apply(World world, TableEvent e)
     {
         if (e.Seq <= _applied) { Counters.Add("event.stale"); return; }   // a command queued twice, or from before a load
         _applied = e.Seq;
         long before = world.Player.Money;
+        // the stake: bought only whole (the world's money rechecked here, never clamped into a cheap stake)
+        if (e.Outcome == Outcome.StakeBought && (e.Cats != -Stake.Price || !_stake.Buy(Day(world), before)))
+        {
+            Counters.Add("stake.refused");
+            return;
+        }
         long after = Math.Max(0, before + e.Cats);
         world.Player.Money = after;
         if (after != before + e.Cats) { Counters.Add("event.clamped"); Log.Few("clamp", $"purse clamped at 0 (had {before}, asked {e.Cats})"); }
@@ -260,14 +305,33 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
         {
             case Outcome.Dealt: _ledger.Hands++; _ledger.Staked += before - after; break;
             case Outcome.Lick: _ledger.Licks++; _ledger.BestChain = Math.Max(_ledger.BestChain, e.Chain); break;
-            case Outcome.Girl: _ledger.Licks++; _ledger.Girls++; _ledger.BestChain = Math.Max(_ledger.BestChain, e.Chain); break;
+            case Outcome.Girl:
+                _ledger.Licks++; _ledger.Girls++; _ledger.BestChain = Math.Max(_ledger.BestChain, e.Chain);
+                break;
             case Outcome.Dryout or Outcome.Tie: _ledger.Dryouts++; break;
-            case Outcome.Took: _ledger.Paid += after - before; _ledger.BiggestPot = Math.Max(_ledger.BiggestPot, e.Pot); break;
+            case Outcome.Took:
+                _ledger.Paid += after - before;
+                _ledger.BiggestPot = Math.Max(_ledger.BiggestPot, e.Pot);
+                break;
             case Outcome.RaidAnte: _ledger.Raids++; _ledger.Staked += before - after; break;
-            case Outcome.RaidCarried: _ledger.Paid += after - before; _ledger.RaidBest = Math.Max(_ledger.RaidBest, after - before); break;
+            case Outcome.RaidCarried:
+                _ledger.Paid += after - before; _ledger.RaidBest = Math.Max(_ledger.RaidBest, after - before);
+                break;
             case Outcome.RaidBust: _ledger.RaidBusts++; break;
             case Outcome.WrestleStake: _ledger.Staked += before - after; break;
             case Outcome.WrestleWon or Outcome.WrestleRefund: _ledger.Paid += after - before; break;
+            case Outcome.ShiftBought: _ledger.Staked += before - after; break;
+            case Outcome.StakeBought:   // an investment, not a bet: outside the ledger
+                world.Post(Strings.TF("stake.bought", Strings.Cats(Stake.Cut)));
+                Log.Line($"stake bought on day {_stake.Since} for {Stake.Price}");
+                break;
+            case Outcome.ShiftPaid:
+                _ledger.Paid += after - before;
+                break;
+            case Outcome.SanjinStake or Outcome.SanjinPack: _ledger.Staked += before - after; break;
+            case Outcome.SanjinWon:
+                _ledger.Paid += after - before;
+                break;
         }
         Counters.Add("event." + e.Outcome);
         TellBigMoment(world, e, after - before, biggestPot, bestChain, raidBest);
@@ -286,13 +350,43 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
                 ($"{who} took a {cats(e.Pot)}-cat pot off the Cat Crawlers dealer.", $"someone took the Cat Crawlers dealer for {cats(e.Pot)} cats", 45),
             Outcome.Lick or Outcome.Girl when BarMoments.Chain(e.Chain, bestChain) =>
                 ($"{who} called {e.Chain} in a row at Cat Crawlers.", $"someone called {e.Chain} in a row at the Cat Crawlers table", 35),
+            Outcome.Girl when BarMoments.LongShot(e.Pot) =>
+                ($"{who} won the long shot at Cat Crawlers with {cats(e.Pot)} cats on the table.", $"someone won the long shot at Cat Crawlers, {cats(e.Pot)} cats", 50),
             Outcome.RaidCarried when BarMoments.Haul(carried, raidBest) =>
                 ($"{who} carried {cats(carried)} cats home from a Looter's Rights raid.", $"someone cleaned up at Looter's Rights, {cats(carried)} cats in one raid", 40),
+            Outcome.ShiftPaid when carried >= BarMoments.BigPot =>
+                ($"{who} cashed out {cats(carried)} cats from the Overcharge machine.", $"someone hit it big on the Overcharge machine, {cats(carried)} cats", 45),
+            Outcome.SanjinWon when carried >= BarMoments.BigPot =>
+                ($"{who} won {cats(carried)} cats at Sanjin.", $"someone won {cats(carried)} cats at the Sanjin table", 45),
             _ => null,
         };
         if (moment is not { } m || !world.Characters.TryResolveNext(_dealer, out int slot)) return;
+        if (!_cap.Take(Day(world))) { Counters.Add("twr.capped"); return; }
         Counters.Add("twr.moment");
         WastelandLink.Tell(world, _data, world.Characters.Next[slot].Position, m.History, m.Gossip, m.Weight);
+    }
+
+    /// <summary>The casino stake's cut for the days since the last (SlowWorld): paid while the Tech Hunters are not hostile to the player.</summary>
+    void PayCut(World world)
+    {
+        if (!_stake.Owned) return;
+        long today = Day(world);
+        if (today <= _stake.PaidThrough) return;
+        int th = _data?.FactionIndex(Hosts.CasinoCashier.Faction) ?? -1;
+        int mine = world.Player.Faction;
+        bool friendly = _relations is null || th < 0 || mine < 0 || !_relations.IsHostile(th, mine);
+        long pay = _stake.Collect(today, friendly);
+        _dirty = true;
+        if (pay <= 0)
+        {
+            Counters.Add("stake.unpaid_hostile");
+            Log.Few("stake.hostile", "stake: the Tech Hunters are hostile: no cut today", 4);
+            return;
+        }
+        world.Player.Money += pay;
+        world.Post(Strings.TF("stake.cut", Strings.Cats(pay)));
+        Counters.Add("stake.cut");
+        Log.Few("stake.cut", $"stake: day {today}, paid {pay} (total {_stake.TotalPaid})", 6);
     }
 
     static int Slot(World world, CharacterId id) => world.Characters.TryResolveNext(id, out int slot) ? slot : -1;
@@ -329,7 +423,7 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
     public void Write(Stream stream)
     {
         using var w = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
-        w.Write(3);   // format 3 (2026-11-22): ledger, table, raid, arm wrestling's record; 2 had no wrestling, 1 no raid
+        w.Write(7);   // format 7 (2026-12-02): ledger, table, raid, arm wrestling's record, Overcharge's shift, the casino stake, Sanjin match, Sanjin Card Pouch
         var ledger = _ledger.Save();
         w.Write(ledger.Length);
         foreach (long v in ledger) w.Write(v);
@@ -342,28 +436,44 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
         var wrestle = _wrestle.Save();
         w.Write(wrestle.Length);
         foreach (long v in wrestle) w.Write(v);
+        var shift = _shift ?? [];
+        w.Write(shift.Length);
+        foreach (long v in shift) w.Write(v);
+        var stake = _stake.Save();
+        w.Write(stake.Length);
+        foreach (long v in stake) w.Write(v);
+        var sanjin = _sanjin ?? [];
+        w.Write(sanjin.Length);
+        foreach (long v in sanjin) w.Write(v);
+        var pouch = _sanjinPouch ?? [];
+        w.Write(pouch.Length);
+        foreach (long v in pouch) w.Write(v);
     }
 
     public void Read(Stream stream)
     {
-        var (ledger, table, raid, wrestle) = Parse(stream);
+        var (ledger, table, raid, wrestle, shift, stake, sanjin, pouch) = Parse(stream);
+        if (!_stake.Load(stake) && stake is not null) Log.Line("save: the casino stake did not add up (none)");
         if (wrestle is not null && !_wrestle.Load(wrestle)) Log.Line("save: arm wrestling's record did not load (starts empty)");
         if (ledger is null || !_ledger.Load(ledger)) Log.Line("save: the ledger did not load (starts empty)");
         _table = table;
         _raid = raid;
+        _shift = shift;
+        _sanjin = sanjin;
+        _sanjinPouch = pouch;
         _dirty = true;
         Log.Line($"save: ledger {_ledger.Hands} hands, net {_ledger.Net}; table {(table is null ? "none" : "kept")}, raid {(raid is null ? "none" : "kept")}; "
             + $"arm wrestling {_wrestle.Won} won / {_wrestle.Lost} lost, respect +{_wrestle.RespectGiven}");
     }
 
     /// <summary>The save's number lists; nulls for anything unreadable (never throws: a broken sidecar must not stop a load).</summary>
-    public static (long[]? Ledger, long[]? Table, long[]? Raid, long[]? Wrestle) Parse(Stream stream)
+    public static (long[]? Ledger, long[]? Table, long[]? Raid, long[]? Wrestle, long[]? Shift, long[]? Stake, long[]? Sanjin, long[]? SanjinPouch) Parse(Stream stream)
     {
         try
         {
             using var r = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
             int format = r.ReadInt32();
-            if (format is not (1 or 2 or 3)) return (null, null, null, null);
+            if (format is not (1 or 2 or 3 or 4 or 5 or 6 or 7)) return (null, null, null, null, null, null, null, null);
             long[]? List(int max)
             {
                 int n = r.ReadInt32();
@@ -376,11 +486,17 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
             var table = List(64);
             var raid = format >= 2 ? List(96) : null;
             var wrestle = format >= 3 ? List(8 + 3 * WrestleRecord.MaxCharacters) : null;
-            return (ledger, table is { Length: > 0 } ? table : null, raid is { Length: > 0 } ? raid : null, wrestle is { Length: > 0 } ? wrestle : null);
+            var shift = format >= 4 ? List(32) : null;
+            var stake = format >= 5 ? List(8) : null;
+            var sanjin = format >= 6 ? List(256) : null;
+            var pouch = format >= 7 ? List(140) : null;
+            return (ledger, table is { Length: > 0 } ? table : null, raid is { Length: > 0 } ? raid : null, wrestle is { Length: > 0 } ? wrestle : null,
+                shift is { Length: > 0 } ? shift : null, stake is { Length: > 0 } ? stake : null, sanjin is { Length: > 0 } ? sanjin : null,
+                pouch is { Length: > 0 } ? pouch : null);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or ArgumentException)
         {
-            return (null, null, null, null);
+            return (null, null, null, null, null, null, null, null);
         }
     }
 
