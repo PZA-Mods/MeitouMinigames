@@ -46,6 +46,7 @@ else { Write-Host "Sanjin: off (the released game)" }
 if (Test-Path (Join-Path $here "lang\*.txt")) { Copy-Item (Join-Path $here "lang\*.txt") (Join-Path $stage "lang") -Force }
 if (Test-Path (Join-Path $here "buildings")) { Copy-Item (Join-Path $here "buildings") $stage -Recurse -Force }
 if (Test-Path (Join-Path $here "leveldata")) { Copy-Item (Join-Path $here "leveldata") $stage -Recurse -Force }
+if (Test-Path (Join-Path $here "*.glsl")) { Copy-Item (Join-Path $here "*.glsl") $stage -Force }   # the casino N's lighting hook (meitou.json "lighting")
 if (Test-Path (Join-Path $here "sounds")) { Copy-Item (Join-Path $here "sounds") $stage -Recurse -Force }   # loose 16-bit WAVs (Meitou PostSound)
 
 Write-Host "staged $stage :"

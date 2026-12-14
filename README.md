@@ -1,6 +1,6 @@
 # PZA's Cat Crawlers & Bar Games for Meitou
 
-> **Version 0.4.0** (beta, 2026-12-05) · Steam Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3845474355
+> **Version 0.4.1** (beta, 2026-12-10: casino fixes: sit on the stool at any slot machine to play Overcharge, the old computer no longer sticks into the wall and has a stool of its own, sharper casino textures (the outside is now 4K), wall and floor tiles at Kenshi's scale, softer wall lights, the broken N on the sign pulses slowly) · Steam Workshop: https://steamcommunity.com/sharedfiles/filedetails/?id=3845474355
 > New in 0.4.0: the Tech Hunter Casino near Flats Lagoon, with Overcharge (a slot machine shift game at the cashier's window) and a stake in
 > the house. Casino 3D models by TheIvoryDisaster. Number keys 1-9 pick answers at every table.
 

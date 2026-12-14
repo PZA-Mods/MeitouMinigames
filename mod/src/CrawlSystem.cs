@@ -17,7 +17,11 @@ using Meitou.Simulation;
 namespace PZA.CatCrawlers;
 
 /// <summary>TooFar: the line the dealer says when nobody stands close (chosen by the host, so the tick rolls nothing).</summary>
-public sealed record OpenTable(CharacterId Dealer, CharacterId[] Players, string TooFar, TableGame GameOverride = TableGame.None) : SimCommand;
+public sealed record OpenTable(CharacterId Dealer, CharacterId[] Players, string TooFar, TableGame GameOverride = TableGame.None) : SimCommand
+{
+    /// <summary>How far the one who sits may be from the dealer (Range; a slot machine's stool is farther from the cashier: SlotReach).</summary>
+    public float Reach { get; init; } = CrawlSystem.Range;
+}
 /// <summary>Bye: the dealer's parting line ("" for none).</summary>
 public sealed record CloseTable(string Bye) : SimCommand;
 public sealed record TableEvent(long Seq, long Cats, Outcome Outcome, long Pot, int Chain) : SimCommand;
@@ -150,6 +154,7 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
             h.Tend(world, _open && _game == h.Spec.Game);
         }
         PayCut(world);
+        SlotStools(world);
         if (_open)
         {
             if (!Awake(world, _dealer, out var at, out string why)) Close("dealer_" + why);
@@ -164,6 +169,64 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
     }
 
     CharacterId Player() => _players.Length > 0 ? _players[0] : CharacterId.None;
+
+    // ---- the casino's slot machines (2026-12-05, user: "you cannot interact with any of them"): Meitou gives mods no right-click row on a
+    // town's plain furniture, so each machine has a stool (Casino Slot Stool, PZACatCrawlers.mod); a right click on it is Meitou's own Sit.
+    // One of yours sitting on one (its operate site is the stool's seat id, and it is on the seat) opens Overcharge with the cashier as the
+    // house, once per sitting down: stand up and sit again to open it again.
+    public const string SlotStoolRecord = "59-PZACatCrawlers.mod";
+    /// <summary>The stools are 53 to 72 from the cashier's place (TableHost.CasinoCashier.StandAt), farther than Range; LeaveRange is 100.</summary>
+    public const float SlotReach = 90;
+    // CharacterCold.OperateSite, found by name (the mod must still load where a Meitou lacks it: the stools then do nothing)
+    static readonly System.Reflection.PropertyInfo? s_operateSite =
+        typeof(Meitou.Simulation.CharacterCold).GetProperty("OperateSite");
+    readonly HashSet<int> _slotSitters = [];
+    long _nextSlotLook;
+
+    void SlotStools(World world)
+    {
+        if (s_operateSite is null || world.Tick < _nextSlotLook) return;
+        _nextSlotLook = world.Tick + (long)MathF.Max(1, MathF.Round(0.5f / Math.Max(1e-3f, world.TickSeconds)));
+        var table = world.Characters;
+        var seated = new HashSet<int>();
+        foreach (var seat in world.Fixtures.SeatSpots)
+        {
+            if (seat.Record != SlotStoolRecord) continue;
+            for (int s = 0; s < table.HighWater; s++)
+            {
+                if (!table.Next[s].Alive || table.Cold(s) is not { IsPlayer: true } cold) continue;
+                if (s_operateSite.GetValue(cold) as string != seat.Id || Vector3.DistanceSquared(table.Next[s].Position, seat.Position) > 4f) continue;
+                seated.Add(s);
+                if (_slotSitters.Contains(s)) continue;
+                Counters.Add("slot.sat");
+                if (_open) { Counters.Add("slot.table_busy"); continue; }
+                var cashier = Cashier(world);
+                if (cashier.IsNone) { Counters.Add("slot.no_cashier"); Log.Few("slot.nocashier", "slot stool: nobody in the cashier's cage, no shift to work"); continue; }
+                Log.Line($"slot stool: player slot {s} sat at {seat.Id}: Overcharge opens");
+                Open(world, new OpenTable(cashier, [table.IdOf(s)], "", TableGame.Overcharge) { Tick = world.Tick, Reach = SlotReach });
+                _dirty = true;
+            }
+        }
+        _slotSitters.Clear();
+        _slotSitters.UnionWith(seated);
+    }
+
+    /// <summary>The casino's cashier: the nearest character the casino's Overcharge belongs to (ShadyDealer.GameAt), within 200 of her place.</summary>
+    static CharacterId Cashier(World world)
+    {
+        var table = world.Characters;
+        var place = Hosts.CasinoCashier.StandAt ?? default;
+        float best = 200f;
+        var found = CharacterId.None;
+        for (int s = 0; s < table.HighWater; s++)
+        {
+            if (!table.Next[s].Alive || table.Cold(s) is not { } c || c.IsPlayer) continue;
+            if (ShadyDealer.GameAt(c.RecordId, table.Next[s].Position) != TableGame.Overcharge) continue;
+            float d = Vector3.Distance(table.Next[s].Position, place);
+            if (d < best) (best, found) = (d, table.IdOf(s));
+        }
+        return found;
+    }
 
     void Publish(World world)
     {
@@ -234,10 +297,10 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
         }
         _players = [.. o.Players.Where(p => table.TryResolveNext(p, out int s) && table.Cold(s) is { IsPlayer: true })];
         float d = Nearest(world, at, out var who);
-        if (_players.Length == 0 || d > Range)
+        if (_players.Length == 0 || d > o.Reach)
         {
             Counters.Add("open.refused.far");
-            Log.Few("open.far", $"table refused: nobody of yours within {Range:0} of the dealer (nearest {d:0})");
+            Log.Few("open.far", $"table refused: nobody of yours within {o.Reach:0} of the dealer (nearest {d:0})");
             if (o.TooFar.Length > 0) world.Bark(o.Dealer, o.TooFar);
             return;
         }

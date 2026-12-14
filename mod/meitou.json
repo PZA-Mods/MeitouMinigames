@@ -2,9 +2,16 @@
   // PZA's Cat Crawlers for Meitou (author PZA, GPLv3 or later): the Swamper Casino Dealers' own game as a real card table.
   // Needs Meitou 0.21.0 or newer (the right-click row on the dealer).
   "id": "pza.catcrawlers",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "apiVersion": 2,
   "assemblies": ["PZACatCrawlers.Meitou.dll"],
   "entry": "PZA.CatCrawlers.CatCrawlersMod",
-  "gameVersion": ">=0.21.0"
+  "gameVersion": ">=0.21.0",
+  // the casino sign's dying N breathes (casino_n.glsl; Meitou 0.24.1+ reads the key, an older game ignores it). x, y, z: the N's
+  // light in the world (the casino at 19020, 47325 facing west, its floor origin at height 148.3; the N's light at building-local 10.5, 95, 55)
+  "lighting": {
+    "file": "casino_n.glsl",
+    "params": { "x": 18965.0, "y": 243.3, "z": 47335.5, "radius": 90.0, "strength": 4.0, "r": 1.0, "g": 0.55, "b": 0.23,
+                "period": 1.6, "low": 0.12, "sputter": 0.35 }
+  }
 }
