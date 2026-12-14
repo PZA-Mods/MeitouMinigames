@@ -5,6 +5,9 @@
 // reply's effects run (so the vanilla 100 cats are not taken), and asks CrawlSystem to seat the player at that dealer's table: the stake is
 // then chosen at the table, as with the right-click row. Every other line of every conversation runs as before.
 // Runs in DialogueSystem's serial input step; CrawlSystem (registered after it, SystemAnchor.End) takes the seat in the same step.
+// Multiplayer (0.27.1 nightlies): with the net shim (Seats.Net) the talk seats Conversation.Seat's player at that seat's own table, which
+// the server publishes to them. Without it (a Meitou lacking the networked mod API) a remote seat, a server's world or a joined game runs
+// the reply as vanilla: nobody there could see the table (Multiplayer.cs). Single player (seat 0) is unchanged.
 // Members are found by name; any missing -> the hook stays off with one line, and the conversation stays vanilla.
 using System.Reflection;
 using HarmonyLib;
@@ -19,6 +22,8 @@ public static class DealerTalk
     public const string YesReply = "48364-Dialogue.mod";
 
     static FieldInfo? s_npc, s_player, s_choices, s_ended;
+    /// <summary>Conversation.Seat (0.27.1 nightlies: the seat whose window shows the talk; 0 in single player). Missing on older Meitou = seat 0.</summary>
+    static PropertyInfo? s_seat;
 
     public static string Apply(Harmony h)
     {
@@ -29,6 +34,7 @@ public static class DealerTalk
         s_player = convo is null ? null : AccessTools.Field(convo, "Player");
         s_choices = convo is null ? null : AccessTools.Field(convo, "Choices");
         s_ended = convo is null ? null : AccessTools.Field(convo, "Ended");
+        s_seat = convo is null ? null : AccessTools.Property(convo, "Seat") is { PropertyType: var st } sp && st == typeof(int) ? sp : null;
         if (choose is null || s_npc is null || s_player is null || s_choices is null || s_ended is null)
             return "dealer talk: OFF (the game lacks DialogueSystem.Choose or its Conversation fields): the dealer's own \"Sure, why not.\" runs the vanilla text game";
         h.Patch(choose, prefix: new HarmonyMethod(AccessTools.Method(typeof(DealerTalk), nameof(ChoosePrefix))));
@@ -38,7 +44,14 @@ public static class DealerTalk
     /// <summary>Is <paramref name="reply"/> the dealer's "yes"? (Pure; the offline tests call it.)</summary>
     public static bool IsYes(string? replyRecord) => string.Equals(replyRecord, YesReply, StringComparison.Ordinal);
 
-    static bool ChoosePrefix(object __1, int __2)
+    /// <summary>The talk belongs to a remote seat (Conversation.Seat above 0). False when it cannot tell.</summary>
+    static bool RemoteSeat(object convo)
+    {
+        try { return s_seat?.GetValue(convo) is int seat && seat > 0; }
+        catch { return false; }
+    }
+
+    static bool ChoosePrefix(World __0, object __1, int __2)
     {
         try
         {
@@ -49,10 +62,19 @@ public static class DealerTalk
             var reply = item[0] as DialogueNode;
             if (!IsYes(reply?.StringId)) return true;
             string text = item[1] as string ?? "";
+            // multiplayer: no table can be shown for a remote seat or on a server's world: the dealer's own text game runs (vanilla)
+            if (!CrawlSystem.WorldOn) { Counters.Add("talk.tables_off"); return true; }   // `minigames off`: the dealer's own text game
+            if ((!Seats.Net && RemoteSeat(__1)) || Multiplayer.NoTable(__0))
+            {
+                Counters.Add("talk.mp_vanilla");
+                Log.Few("talk.mp", $"dealer talk: \"{text}\" in a multiplayer game -> the vanilla game (card tables need the game's own world)", 3);
+                return true;
+            }
             var dealer = (CharacterId)s_npc!.GetValue(__1)!;
             var player = (CharacterId)s_player!.GetValue(__1)!;
             s_ended!.SetValue(__1, true);   // the conversation ends here; the reply's effects (the vanilla 100 cats) never run
-            CrawlSystem.SeatFromTalk(dealer, player);
+            int seat = s_seat?.GetValue(__1) is int cs ? cs : 0;
+            CrawlSystem.SeatFromTalk(dealer, player, seat);
             Counters.Add("talk.yes_to_table");
             Log.Few("talk.yes", $"dealer talk: \"{text}\" -> the table (dealer slot {dealer.Slot}, player slot {player.Slot})", 5);
             return false;

@@ -125,6 +125,20 @@ public static class Strings
         ("tip.ledger", "What you have won and lost at the tables. Press again to go back to the table."),
         ("tip.close", "Stand up. A hand in play stays on the table until you come back."),
         ("ans.leave", "Leave the table."),
+        ("mp.note", "Not available in multiplayer (joined game)."),
+        ("cmd.summary", "PZA's Minigames: the card tables' status, and admin commands for servers"),
+        ("cmd.help", "minigames: PZA's Minigames (Cat Crawlers, Looter's Rights, Arm Wrestling, Overcharge).\n"
+            + "Anyone:\n"
+            + "  minigames help             this list\n"
+            + "  minigames status           version, tables on/off, seats and open tables, multiplayer, counters\n"
+            + "  minigames tables           every open table: seat, game, dealer, player, purse, stake in play\n"
+            + "  minigames ledger [seat]    a seat's ledger (hands, licks, raids, staked, paid, net); every seat without one\n"
+            + "Admin (single player, the server's console, or a player on the server's multiplayer/pza-admins.txt):\n"
+            + "  minigames on | off         the tables for this world (saved with it); off closes the open ones, dealers talk as vanilla\n"
+            + "  minigames close <seat>     close one seat's table (a stake in play is lost)\n"
+            + "  minigames reset [--yes]    close every table, clear hands in play and ledgers (stakes, pouches, arm-wrestling records stay)\n"
+            + "  minigames reload           re-read pza-admins.txt and the language file\n"
+            + "Every admin command and refusal is logged on the server. More: the mod's README, \"Admin commands\"."),
         ("wrestle.no_arm", "Bring two working arms, flatskin. Then we talk."),
         ("twr.someone", "A stranger"),
         ("twr.at", " in {1}"),
@@ -278,6 +292,7 @@ public static class Strings
         ("rules.6", "After a lick, take the cats or go for a hot chain: the pot rides and the card just turned is the new face card. A chain ends on a Wolf Tail or a Plank, and at the house limit of 6,000 cats."),
         ("rules.7", "Played cards lie face up in the gutter until the crawl runs low and the dealer shuffles a fresh one. The ladder on the cloth shows, high to low, how many of each crawler are still in the crawl (four dots each). Count them: the pay in your answers is the price, not the truth."),
         ("rules.8", "The game does not pause. Walk away from the dealer and the table closes; a hand in play waits for you. Your ledger and the crawl are saved with the game."),
+        ("rules.9", "Multiplayer (joined game): the card tables are off; the mod says so."),
     ];
 
     static readonly PzaStrings s_strings = new(Table);

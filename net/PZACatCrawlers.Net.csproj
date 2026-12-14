@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PZA's Cat Crawlers for Meitou: the net shim (multiplayer; author PZA, GPLv3 or later).
+       Built against a Meitou 0.27.1 nightly with the networked mod API (RegisterCommand, RegisterSnapshotExtra, code-mod API 9). The main
+       mod is built against an older Meitou and loads this assembly by name (NetLink.cs) only when ModContext.RegisterCommand exists, so on
+       0.27.0 and older none of its references is resolved. It sits at the mod folder's root (multiplayer parity hashes it) and is NOT listed
+       in meitou.json's "assemblies". It references the main mod for the command and view types. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>PZACatCrawlers.Net</AssemblyName>
+    <RootNamespace>PZA.CatCrawlers.Net</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <Authors>PZA</Authors>
+    <Company>PZA</Company>
+    <Product>PZA's Cat Crawlers for Meitou: multiplayer</Product>
+    <Copyright>PZA, GPLv3 or later</Copyright>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=PZAMeitouCatCrawlers/net</PathMap>
+  </PropertyGroup>
+  <!-- NetMeitouDir: an unpacked Meitou with the networked mod API (build.ps1 passes it via -p:NetMeitouDir=...) -->
+  <PropertyGroup>
+    <MainDll Condition="'$(MainDll)' == ''">$(MSBuildThisFileDirectory)..\mod\bin\Release\net11.0\PZACatCrawlers.Meitou.dll</MainDll>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MeitouClient"><HintPath>$(NetMeitouDir)\MeitouClient.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Simulation"><HintPath>$(NetMeitouDir)\Meitou.Simulation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Core"><HintPath>$(NetMeitouDir)\Meitou.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Data"><HintPath>$(NetMeitouDir)\Meitou.Data.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="PZACatCrawlers.Meitou"><HintPath>$(MainDll)</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

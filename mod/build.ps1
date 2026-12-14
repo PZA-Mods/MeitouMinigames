@@ -4,6 +4,7 @@
 #   .\build.ps1 -Check     build and run the fuzz harness (used by release checks; never starts the game)
 #   .\build.ps1 -Fuzz      also run the fuzz harness (tests\fuzz, PZA's Meitou UI fuzz kit); it never starts the game
 #   -MeitouDir <dir>       the unpacked Meitou release to build against (default: MeitouDir in mod\local.props, git-ignored)
+#   -NetMeitouDir <dir>    a Meitou with the networked mod API for the net shim (default: the 0.27.1-nightly.20261213.3 build the csproj names)
 #   -Sanjin                the card duel Sanjin, not released yet (user, 2026-12-05: the Workshop update goes out "without ... sanjin yet"):
 #                          defines SANJIN (its right-click row and debug command) and stages its card art (mod\art-sanjin\duel -> art\duel).
 #                          Also on with the environment variable PZA_SANJIN=1. Without it the build is the released game: no Sanjin.
@@ -14,6 +15,8 @@ param(
     [switch]$Check,
     [switch]$Fuzz,
     [string]$MeitouDir = "",
+    [string]$ShaderMeitouDir = "",
+    [string]$NetMeitouDir = "",
     [switch]$Sanjin
 )
 $ErrorActionPreference = "Stop"
@@ -34,6 +37,24 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force (Join-Path $stage "art") | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $stage "lang") | Out-Null
 Copy-Item (Join-Path $bin.FullName "PZACatCrawlers.Meitou.dll") $stage -Force
+# the shader-drawn Overcharge machine (prototype): its own assembly, built against a Meitou with PostTexture (0.27.1+); the main mod
+# starts it by reflection only on such a game (ShaderLink), so the mod still loads on every Meitou its gameVersion allows
+$shaderProj = Join-Path $here "..\shader\PZACatCrawlers.Shader.csproj"
+$shaderArgs = @("build", $shaderProj, "-c", "Release", "-nologo")
+if (-not $ShaderMeitouDir -and $NetMeitouDir) { $ShaderMeitouDir = $NetMeitouDir }
+if ($ShaderMeitouDir) { $shaderArgs += "-p:ShaderMeitouDir=$ShaderMeitouDir" }
+& dotnet @shaderArgs
+if ($LASTEXITCODE -ne 0) { throw "shader build failed" }
+Copy-Item (Join-Path $here "..\shader\bin\Release\net11.0\PZACatCrawlers.Shader.dll") $stage -Force
+# the net shim (multiplayer): its own assembly, built against a Meitou with the networked mod API (0.27.1 nightlies); the main mod loads
+# it by name only on such a game (NetLink), so the mod still loads on every Meitou its gameVersion allows. At the folder's root (multiplayer
+# parity hashes it), not in meitou.json's assemblies.
+$netProj = Join-Path $here "..\net\PZACatCrawlers.Net.csproj"
+$netArgs = @("build", $netProj, "-c", "Release", "-nologo", "-p:MainDll=$(Join-Path $bin.FullName 'PZACatCrawlers.Meitou.dll')")
+if ($NetMeitouDir) { $netArgs += "-p:NetMeitouDir=$NetMeitouDir" }
+& dotnet @netArgs
+if ($LASTEXITCODE -ne 0) { throw "net shim build failed" }
+Copy-Item (Join-Path $here "..\net\bin\Release\net11.0\PZACatCrawlers.Net.dll") $stage -Force
 Copy-Item (Join-Path $here "meitou.json") $stage -Force
 Copy-Item (Join-Path $here "PZACatCrawlers.mod") $stage -Force
 Copy-Item (Join-Path $here "art\*.png") (Join-Path $stage "art") -Force

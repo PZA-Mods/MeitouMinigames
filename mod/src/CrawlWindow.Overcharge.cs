@@ -352,8 +352,9 @@ public static partial class CrawlWindow
         s_casinoStake = Stake.From(pub.Stake);
         var s = s_oc;
         double now = OcNow;
-        Image(b, "Felt", "felt_wide");
         bool picking = s.Phase == ShiftPhase.Picking && !s_spinning;
+        // the shader machine (Meitou 0.27.1+) draws under the interface: the felt leaves a hole where the machine sits
+        Image(b, "Felt", ShaderLink.Active && !picking ? "felt_wide_hole" : "felt_wide");
 
         // ---- the board
         if (!picking)
@@ -382,6 +383,7 @@ public static partial class CrawlWindow
 
         // ---- the machine
         if (!picking) BindMachine(b, s, now);
+        else ShaderLink.Hide();
 
         // ---- the lever, the gauge, the buttons
         if (!picking)
@@ -504,6 +506,12 @@ public static partial class CrawlWindow
 
     static void BindMachine(UiBindings b, Shift s, double now)
     {
+        if (ShaderLink.Active && Last("OMachA") is { } shaderAt)
+        {
+            PublishMachine(b, s, now, shaderAt);
+            BindMachineText(b, s, now);
+            return;
+        }
         Image(b, "OMBack", "overcharge/machine_back");
         Image(b, "OMFrame", "overcharge/machine_frame");
         double t = now - s_spinT0;
@@ -560,11 +568,7 @@ public static partial class CrawlWindow
         string[] tubes = ["c", "a", "r"];
         for (int i = 0; i < 3; i++)
         {
-            double alpha;
-            if (ot >= 0 && ot < 1.6) alpha = ot < 1.2 ? (s_ocFx.NextDouble() < 0.12 ? 0.6 : 0) : (ot - 1.2) / 0.4;
-            else if (s_spinning) alpha = ((int)(t / 0.09) % 3) == i ? 1 : 0.25;
-            else if (lit && s_last.Gained > 0 && now - s_settleT < 1.2) alpha = ((int)((now - s_settleT) / 0.1) % 2) == 0 ? 1 : 0.4;
-            else alpha = 0.82 + 0.18 * Math.Sin(now * (2.1 + i * 0.7) + i);
+            double alpha = NeonAlpha(i, now, t, lit);
             if (alpha <= 0.01) continue;
             Image(b, "ONeon" + tubes[i], "overcharge/neon_" + tubes[i]);
             PzaWindow.Props(b, "ONeon" + tubes[i], ("Alpha", F(Math.Clamp(alpha, 0, 1))));
@@ -578,6 +582,22 @@ public static partial class CrawlWindow
             PzaWindow.Props(b, "OOver", ("Alpha", F(ot < 1.2 ? 0.95 : (1.7 - ot) / 0.5 * 0.95)));
         }
 
+        BindMachineText(b, s, now);
+    }
+
+    /// <summary>A neon tube's strength (0..1): idle hum, a chase while the reels run, a flash on a win, dark for a moment after an overload.</summary>
+    static double NeonAlpha(int i, double now, double t, bool lit)
+    {
+        double ot = now - s_overT;
+        if (ot >= 0 && ot < 1.6) return ot < 1.2 ? (s_ocFx.NextDouble() < 0.12 ? 0.6 : 0) : (ot - 1.2) / 0.4;
+        if (s_spinning) return ((int)(t / 0.09) % 3) == i ? 1 : 0.25;
+        if (lit && s_last.Gained > 0 && now - s_settleT < 1.2) return ((int)((now - s_settleT) / 0.1) % 2) == 0 ? 1 : 0.4;
+        return 0.82 + 0.18 * Math.Sin(now * (2.1 + i * 0.7) + i);
+    }
+
+    /// <summary>The machine's words over it, drawn by the interface in both ways: the plate and the pop rising out of the window.</summary>
+    static void BindMachineText(UiBindings b, Shift s, double now)
+    {
         // the plate: what the last pull made, and the pile at risk
         b.Text["OPlate"] = s.Phase == ShiftPhase.Idle ? Strings.T("oc.plate.idle")
             : s_hasLast && !s_spinning && s_last.Gained > 0 ? Strings.TF("oc.plate.win", Strings.Cats(s_last.Reading.Scrap), s_last.Charge, Strings.Cats(s.Unbanked))
@@ -593,6 +613,43 @@ public static partial class CrawlWindow
             PzaWindow.Props(b, "OPop", ("TextColour", "0.98 0.9 0.47"), ("Alpha", F(pt < 0.9 ? 1 : (1.3 - pt) / 0.4)));
             Place(b, "OPop", a.X, a.Y + a.Height * 0.35f - rise, a.Width, a.Height * 0.14f);
         }
+    }
+
+    static readonly float[] s_shaderState = new float[ShaderLink.Length];
+    static readonly string[] s_shaderHidden = ["OMBack", "OReel0", "OReel1", "OReel2", "OMFrame", "ONeonc", "ONeona", "ONeonr", "OOver"];
+
+    /// <summary>The shader machine's frame: the old machine's pictures hidden, its state handed to the pass (ShaderLink; the same reel
+    /// positions, win cells and neon as the pictures would show).</summary>
+    static void PublishMachine(UiBindings b, Shift s, double now, UiRect at)
+    {
+        foreach (var id in s_shaderHidden) b.Hidden.Add(id);
+        var v = s_shaderState;
+        double t = now - s_spinT0;
+        bool lit = !s_spinning && s_hasLast && now - s_settleT < 30;
+        v[ShaderLink.SRect] = at.X; v[ShaderLink.SRect + 1] = at.Y; v[ShaderLink.SRect + 2] = at.Width; v[ShaderLink.SRect + 3] = at.Height;
+        for (int r = 0; r < 3; r++)
+        {
+            double p = ReelPos(r, t);
+            double speed = s_spinning ? Math.Abs(ReelPos(r, t + 0.02) - p) / 0.02 : 0;
+            double fl = Math.Floor(p), f = p - fl;
+            int bas = (int)fl;
+            for (int k = 0; k < 4; k++) v[ShaderLink.SSym + r * 4 + k] = (int)Reels.Strips[r][Reels.Mod(bas + k - 1)];
+            v[ShaderLink.SFrac + r] = (float)f;
+            v[ShaderLink.SSpeed + r] = (float)speed;
+            for (int row = 0; row < 3; row++)
+            {
+                bool hot = lit && f < 1e-6 && s_winCells[r, row];
+                bool pulse = hot && ((int)((now - s_settleT) / 0.18) % 2 == 0);
+                v[ShaderLink.SWin + r * 3 + row] = hot ? (pulse ? 2 : 1) : 0;
+            }
+        }
+        for (int i = 0; i < 3; i++) v[ShaderLink.SNeon + i] = (float)Math.Clamp(NeonAlpha(i, now, t, lit), 0, 1);
+        double ot = now - s_overT;
+        v[ShaderLink.SOverAge] = ot >= 0 && ot < 1.7 ? (float)ot : 99f;
+        int heat = s_spinning ? s_heatBefore : s.Heat;
+        v[ShaderLink.SHeat] = (float)Math.Clamp((double)heat / Math.Max(1, s.HeatMax), 0, 1);
+        v[ShaderLink.SSpin] = s_spinning && t > SpinDelay && t < SpinSeconds ? 1 : 0;
+        ShaderLink.Publish(v);
     }
 
     /// <summary>The banner slams down over the machine, holds, and fades.</summary>

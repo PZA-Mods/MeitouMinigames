@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PZA's Cat Crawlers for Meitou: the shader-drawn Overcharge machine (prototype, 2026-12-08; author PZA, GPLv3 or later).
+       A second assembly beside PZACatCrawlers.Meitou.dll, built against a Meitou with PostTexture (0.27.1+, PR #2120). The main mod stays
+       built against 0.21.0 and calls MachinePass.Start by reflection only; Start touches no Meitou type until it has seen PostTexture by
+       reflection, so on an older game this assembly is loaded (meitou.json "assemblies") but none of its Meitou references is ever resolved.
+       It references nothing of the main mod: the machine's state comes in as a float array (ShaderLink.Snapshot). -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>PZACatCrawlers.Shader</AssemblyName>
+    <RootNamespace>PZA.CatCrawlers.Shader</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <Authors>PZA</Authors>
+    <Company>PZA</Company>
+    <Product>PZA's Cat Crawlers for Meitou: shader machine</Product>
+    <Copyright>PZA, GPLv3 or later</Copyright>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=PZAMeitouCatCrawlers/shader</PathMap>
+  </PropertyGroup>
+  <!-- ShaderMeitouDir: an unpacked Meitou with PostTexture (build.ps1 passes it via -p:ShaderMeitouDir=...) -->
+  <ItemGroup>
+    <Reference Include="MeitouClient"><HintPath>$(ShaderMeitouDir)\MeitouClient.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

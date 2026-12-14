@@ -75,7 +75,7 @@ public static class SanjinWindow
         Box("Button", "Kenshi_Button1", name, x, y, w, h, "<Property key=\"Alpha\" value=\"0\"/>");
 
     static long Now => s_ctx.Tick;
-    static void Send(SimCommand c) => s_ctx.Enqueue(c);
+    static void Send(SimCommand c) { if (!Multiplayer.Send(c)) s_ctx.Enqueue(c); }
 
     public static void Setup(ModContext context)
     {

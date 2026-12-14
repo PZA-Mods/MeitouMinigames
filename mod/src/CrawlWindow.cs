@@ -105,7 +105,10 @@ public static partial class CrawlWindow
         felt.Append(RaidWidgets());
         felt.Append(WrestleWidgets());
         felt.Append(OverchargeWidgets());
-        string table = Box("Widget", "Kenshi_FloatingPanelSkin", "TablePanel", 0, 0.196, 1, 0.485, felt.ToString());
+        // with the shader machine running the panel is see-through, so the felt's hole lets the pass's machine show (post passes draw under
+        // the interface); the felt covers the rest of the panel at every table
+        string tableSkin = ShaderLink.Running ? "PanelEmpty" : "Kenshi_FloatingPanelSkin";
+        string table = Box("Widget", tableSkin, "TablePanel", 0, 0.196, 1, 0.485, felt.ToString());
 
         // you (as the conversation panel's PlayerPanel)
         string you = Box("Widget", "Kenshi_FloatingPanelSkin", "PlayerPanel", 0.151, 0.695, 0.849, 0.29,
@@ -133,6 +136,7 @@ public static partial class CrawlWindow
             SavePlace = p => s_place = p,
             OpenChanged = open =>
             {
+                if (!open) ShaderLink.Hide();
                 if (open || !s_sitting) return;
                 // closed by its X or Escape: the player stands up
                 s_sitting = false;
@@ -155,11 +159,21 @@ public static partial class CrawlWindow
     }
 
     static long Now => s_ctx.Tick;
-    static void Send(SimCommand c) => s_ctx.Enqueue(c);
+    /// <summary>A command for the world: in a joined game through the session to the server (multiplayer), else the local world.</summary>
+    static void Send(SimCommand c) { if (!Multiplayer.Send(c)) s_ctx.Enqueue(c); }
 
     /// <summary>The right-click row on a dealer (the menu source's choice): ask the game for a seat.</summary>
     public static void Ask(CharacterId dealer, IReadOnlyList<CharacterId> selected, TableGame gameOverride = TableGame.None)
     {
+        if (!Seats.Net && Multiplayer.Joined())
+        {
+            // a joined game on a Meitou without the networked mod API: the server cannot seat anyone at a table; the window says so instead
+            Multiplayer.Note();
+            s_view = View.Table;
+            if (!Window.IsOpen) Window.Open();
+            Counters.Add("menu.mp_note");
+            return;
+        }
         Send(new OpenTable(dealer, [.. selected], s_calls.Invite(), gameOverride) { Tick = Now });
         Counters.Add("menu.chosen");
     }
@@ -169,6 +183,7 @@ public static partial class CrawlWindow
     /// <summary>Once a frame (PzaUi.EachFrame): follow the world (a new game or a load), the game's answer to a seat, and the animation.</summary>
     public static void EachFrame()
     {
+        Multiplayer.Frame();   // a joined game: the log line once
         var pub = CrawlSystem.Pub;
         if (pub.World != s_world)
         {
@@ -465,6 +480,8 @@ public static partial class CrawlWindow
         PzaWindow.Tooltip(b, "BtnLedger", Strings.T("tip.ledger"));
         PzaWindow.Tooltip(b, "BtnClose", Strings.T("tip.close"));
 
+        if (!Seats.Net && Multiplayer.Joined()) { BindJoined(b); return; }
+
         // the dealer and his call
         if (!s_dealer.IsNone) PzaPortrait.Face(b, "Dealer", s_dealer);
         b.Text["DealerName"] = pub.DealerName;
@@ -476,7 +493,7 @@ public static partial class CrawlWindow
         b.Text["MoneyLabel"] = Strings.T("money");
         b.Text["MoneyAmount"] = "c." + Strings.Cats(purse);
         if (s_game != TableGame.ArmWrestling) HideWrestleButtons(b);
-        if (s_game != TableGame.Overcharge) HideOverchargeButtons(b);
+        if (s_game != TableGame.Overcharge) { HideOverchargeButtons(b); ShaderLink.Hide(); }
         if (s_game == TableGame.Overcharge) { BindOvercharge(b, pub, purse); return; }
         if (s_game == TableGame.LootersRights) { BindRaid(b, pub, purse); return; }
         if (s_game == TableGame.ArmWrestling) { BindWrestle(b, pub, purse); return; }
@@ -550,7 +567,7 @@ public static partial class CrawlWindow
             s_rows.Add(rows[i].Do);
         }
         if (s_view == View.Rules)
-            lines.AddRange(PzaFit.Paragraphs(Window, "Answers", string.Join("\n\n", Enumerable.Range(1, 8).Select(i => Strings.T("rules." + i)))));
+            lines.AddRange(PzaFit.Paragraphs(Window, "Answers", string.Join("\n\n", Enumerable.Range(1, 9).Select(i => Strings.T("rules." + i)))));
         else if (s_view == View.Ledger)
         {
             var led = new Ledger();
@@ -559,6 +576,18 @@ public static partial class CrawlWindow
                 Strings.Cats(led.BestChain), Strings.Cats(led.BiggestPot), Strings.Cats(led.Staked), Strings.Cats(led.Paid), Strings.Cats(led.Net)).Split('\n'));
         }
         PzaWindow.Lines(b, "Answers", lines);
+    }
+
+    /// <summary>A joined game: the window shows only the multiplayer note and a row that closes it.</summary>
+    static void BindJoined(UiBindings b)
+    {
+        HideWrestleButtons(b);
+        HideOverchargeButtons(b);
+        ShaderLink.Hide();
+        b.Text["lbCall"] = Strings.T("mp.note");
+        s_rows.Clear();
+        s_rows.Add(() => Window.Close());
+        PzaWindow.Lines(b, "Answers", ["1. " + Strings.T("ans.leave")]);
     }
 
     #endregion

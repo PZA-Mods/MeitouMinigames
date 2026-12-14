@@ -30,17 +30,21 @@ public sealed class CatCrawlersMod : IMod
         Log.Line(art >= 73 ? $"art: {art} pictures" : $"art: only {art} pictures in the mod's art folder (73 expected): cards will show blank");
 
         context.AddSettings(Sfx.Settings);   // Settings > Mods: Table sounds on/off and volume (saved values applied before this returns)
+        ShaderLink.Start(context);   // the shader-drawn Overcharge machine on Meitou 0.27.1+ (PZACatCrawlers.Shader.dll); the old drawing otherwise
         Log.Line($"bars: {Hosts.FindBarmen(context.Data)} bar keeper records (a host sits by the nearest)");
         context.AddSystem("pza.catcrawlers.table", b => new CrawlSystem(b.Data, b.Find<Meitou.Simulation.Population.PopulationSystem>(), b.Find<Meitou.Simulation.Production.ProductionSystem>(),
             b.Find<Meitou.Simulation.Aggro.AggroSystem>()?.Relations), SystemAnchor.End);
+        NetLink.Start(context);   // multiplayer on a Meitou with the networked mod API (PZACatCrawlers.Net.dll); single player only otherwise
+        Admin.Register(context, version);   // the `minigames` console command (Meitou 0.25+): status for anyone, admin subcommands
         // the Shady Dealer's own "Deal me in." (his DIALOG_ACTION in PZACatCrawlers.mod, code 1001): seat the player at his table
         context.AddDialogueEffect(DealMeIn, act =>
         {
             var table = act.World.Characters;
             bool speakerIsPlayer = table.TryResolveNext(act.Speaker, out int s) && table.Cold(s) is { IsPlayer: true };
             var (dealer, player) = speakerIsPlayer ? (act.Target, act.Speaker) : (act.Speaker, act.Target);
+            if (Multiplayer.NoTable(act.World)) { NoTableHere("Deal me in."); return; }   // multiplayer: no table can be shown; the talk just ends
             Counters.Add("talk.deal_me_in");
-            CrawlSystem.SeatFromTalk(dealer, player);
+            CrawlSystem.SeatFromTalk(dealer, player, Math.Max(0, Seats.OfCharacter(act.World, player)));
         });
         // the Shek challenger's own "Lock arms." (code 1002): the same seat, at his table
         context.AddDialogueEffect(LockArms, act =>
@@ -48,8 +52,9 @@ public sealed class CatCrawlersMod : IMod
             var table = act.World.Characters;
             bool speakerIsPlayer = table.TryResolveNext(act.Speaker, out int s) && table.Cold(s) is { IsPlayer: true };
             var (host, player) = speakerIsPlayer ? (act.Target, act.Speaker) : (act.Speaker, act.Target);
+            if (Multiplayer.NoTable(act.World)) { NoTableHere("Lock arms."); return; }   // multiplayer: no table can be shown; the talk just ends
             Counters.Add("talk.lock_arms");
-            CrawlSystem.SeatFromTalk(host, player);
+            CrawlSystem.SeatFromTalk(host, player, Math.Max(0, Seats.OfCharacter(act.World, player)));
         });
         try { Log.Line(DealerTalk.Apply(context.Harmony)); }
         catch (Exception e) { Log.Line($"dealer talk: OFF (patching failed: {e.GetType().Name}: {e.Message})"); }
@@ -68,6 +73,13 @@ public sealed class CatCrawlersMod : IMod
         context.AddDebugCommand("Sanjin: play at the nearest dealer's table", c => { CrawlWindow.Ask(CharacterId.None, c.Selected, TableGame.Sanjin); return "asked"; });
 #endif
         context.AddDebugCommand("Cat Crawlers: counters to the log", _ => { Log.Line("counters: " + Counters.Dump()); return "logged"; });
+    }
+
+    /// <summary>A table line said in a multiplayer game (a server's world or a joined game): no seat, one log line.</summary>
+    static void NoTableHere(string line)
+    {
+        Counters.Add("talk.mp_no_table");
+        Log.Few("talk.mp_effect", $"\"{line}\" in a multiplayer game: no table (card tables need the game's own world)", 3);
     }
 }
 

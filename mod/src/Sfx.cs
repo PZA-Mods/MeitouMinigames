@@ -27,6 +27,13 @@ public sealed class TableSoundSettings
 
     [Setting(VolumeLabel, Hint = VolumeHint, Min = 0, Max = 200, Step = 10, VisibleWhen = nameof(On))]
     public int Volume { get; set; } = 100;
+
+    public const string ShaderLabel = "Overcharge: shader-drawn machine (prototype)";
+    public const string ShaderHint = "Meitou 0.27.1 or newer: the slot machine is drawn by a shader (neon glow, reel blur, heat shimmer, sparks). "
+        + "Off, or on an older Meitou, it is drawn the old way.";
+
+    [Setting(ShaderLabel, Hint = ShaderHint)]
+    public bool ShaderMachine { get; set; } = true;
 }
 
 static class Sfx

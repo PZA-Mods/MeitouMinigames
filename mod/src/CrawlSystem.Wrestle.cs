@@ -20,9 +20,6 @@ public sealed record WrestleResult(long Seq, CharacterId Player, int Tier, Wrest
 
 public sealed partial class CrawlSystem
 {
-    readonly WrestleRecord _wrestle = new();
-    long _wrestleApplied;
-
     /// <summary>World.LastingIds (Meitou's newer builds), found by name: null on 0.21 / 0.22.1.</summary>
     static readonly PropertyInfo? s_lastingIds = typeof(World).GetProperty("LastingIds");
 
@@ -50,10 +47,19 @@ public sealed partial class CrawlSystem
     public static bool ArmReady(World world, CharacterId id) =>
         world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { Medical: { } m } && m.ArmWorks(left: false);
 
-    void Settle(World world, WrestleResult r)
+    void Settle(World world, SeatTable t, WrestleResult r)
     {
-        if (r.Seq <= _wrestleApplied) { Counters.Add("wrestle.stale"); return; }
-        _wrestleApplied = r.Seq;
+        if (r.Seq <= t.WrestleApplied) { Counters.Add("wrestle.stale"); return; }
+        // a remote seat trains only its own wrestler, at an open arm-wrestling table, for a real tier
+        if (t.Seat != 0 && (!t.Open || t.Game != TableGame.ArmWrestling || !Seats.Owns(world, t.Seat, r.Player) || r.Tier < 1 || r.Tier > WrestleTiers.Count
+            || !float.IsFinite(r.Seconds) || !float.IsFinite(r.Grit)))
+        {
+            Counters.Add("wrestle.refused");
+            Log.Few("wrestle.refused", $"seat {t.Seat}: a bout result refused (no open arm-wrestling table of theirs, or not their wrestler)", 4);
+            return;
+        }
+        t.WrestleApplied = r.Seq;
+        var _wrestle = t.Wrestle;
         Counters.Add("wrestle.end." + r.End);
         if (r.End is not (WrestleEnd.Won or WrestleEnd.Lost)) { Log.Line($"wrestle: tier {r.Tier} {r.End} after {r.Seconds:0.0} s"); return; }
         var table = world.Characters;
@@ -94,7 +100,7 @@ public sealed partial class CrawlSystem
         if (respect > 0)
         {
             int shekFaction = _data?.FactionIndex(Hosts.Shek.Faction) ?? -1;
-            int mine = world.Player.Faction;
+            int mine = Seats.FactionOf(world, t.Seat);
             if (_relations is null || shekFaction < 0 || mine < 0)
             {
                 Counters.Add("wrestle.respect.no_relations");
@@ -109,7 +115,7 @@ public sealed partial class CrawlSystem
             }
         }
         _wrestle.Note(key, day, r.Tier, won, respect);
-        _dirty = true;
+        t.Dirty = true;
         if (BarMoments.ChampionBeaten(r.Tier, won, firstWin) && _cap.Take(Day(world)))
         {
             // The Wasteland Remembers, when installed: a History line and gossip in the table's town (WastelandLink)
