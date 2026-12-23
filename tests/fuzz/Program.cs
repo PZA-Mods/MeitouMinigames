@@ -43,6 +43,7 @@ static class Program
         .. StakeFuzz.Targets,
         .. SanjinFuzz.Targets,
         .. MomentsFuzz.Targets,
+        .. HostsFuzz.Targets,
     ]);
 
     // ---------------------------------------------------------------------------------------------------------------- core.table

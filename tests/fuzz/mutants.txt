@@ -349,3 +349,23 @@
 ===
     public static bool LongShot(long pot) => pot >= 0;
 >>>
+
+@@ HOST-own-overwritten | PZAMeitouCatCrawlers\mod\src\TableHost.cs | hosts.register | a host that has a game is given another one
+<<<
+            if (ShadyDealer.GameOf(record) is var now && now != TableGame.None) return now == wanted;
+===
+>>>
+
+@@ HOST-takes-overcharge | PZAMeitouCatCrawlers\mod\src\TableHost.cs | hosts.register | another mod's host takes the casino's Overcharge
+<<<
+        nameof(TableGame.ArmWrestling) => TableGame.ArmWrestling,
+===
+        nameof(TableGame.ArmWrestling) => TableGame.ArmWrestling,
+        nameof(TableGame.Overcharge) => TableGame.Overcharge,
+>>>
+
+@@ HOST-silent-hosts-taken | PZAMeitouCatCrawlers\mod\src\TableHost.cs | hosts.register | this mod's own barman or guard is made a host
+<<<
+            if (Hosts.All.Any(h => string.Equals(record, h.Character, StringComparison.Ordinal))) return false;
+===
+>>>

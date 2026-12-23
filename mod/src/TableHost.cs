@@ -85,11 +85,11 @@ public static class ShadyDealer
     /// <summary>The bars' barman (the generic "Barman": the Hub's "Bar blackmarket", Squin's bars): a host takes the free seat nearest to him.</summary>
     public const string Barman = "1187-gamedata.base";
 
-    /// <summary>Is this character record a host of ours (the Swamper Casino Dealer's, the Shady Dealer's, the Shek challenger's)? Which game.</summary>
+    /// <summary>Is this character record a host of ours (the Swamper Casino Dealer's, the Shady Dealer's, the Shek challenger's) or one another mod registered? Which game.</summary>
     public static TableGame GameOf(string record) =>
         string.Equals(record, Calls.DealerRecord, StringComparison.Ordinal) ? TableGame.CatCrawlers
         : Hosts.All.FirstOrDefault(h => string.Equals(record, h.Character, StringComparison.Ordinal)) is { } h ? h.Game
-        : TableGame.None;
+        : GuestHosts.GameOf(record);
 
     /// <summary>The game a character of <paramref name="record"/> standing at <paramref name="at"/> hosts: as <see cref="GameOf"/>, but the
     /// casino's games only at the casino (the cashier is a vanilla Tech Hunter shopkeeper record: the shops elsewhere stay shops).</summary>
@@ -97,6 +97,39 @@ public static class ShadyDealer
     {
         var g = GameOf(record);
         return g == TableGame.Overcharge && Vector2.Distance(new Vector2(at.X, at.Z), Hosts.CasinoCenter) >= 500f ? TableGame.None : g;
+    }
+}
+
+/// <summary>The hosts other mods bring (BarGamesApi.RegisterHost): character record -> game. Read every frame by the right-click menu and in
+/// the serial steps, so the map is never changed, only swapped whole.</summary>
+public static class GuestHosts
+{
+    static readonly object s_lock = new();
+    static volatile Dictionary<string, TableGame> s_hosts = new(StringComparer.Ordinal);
+
+    public static TableGame GameOf(string? record) => record is not null && s_hosts.TryGetValue(record, out var g) ? g : TableGame.None;
+
+    /// <summary>The games another mod's character may host: Overcharge belongs to the casino's machine, Sanjin is not released.</summary>
+    static TableGame Named(string? game) => game switch
+    {
+        nameof(TableGame.CatCrawlers) => TableGame.CatCrawlers,
+        nameof(TableGame.LootersRights) => TableGame.LootersRights,
+        nameof(TableGame.ArmWrestling) => TableGame.ArmWrestling,
+        _ => TableGame.None,
+    };
+
+    public static bool Add(string? record, string? game)
+    {
+        var wanted = Named(game);
+        if (wanted == TableGame.None || string.IsNullOrWhiteSpace(record)) return false;
+        lock (s_lock)
+        {
+            // one record, one game; a record of this mod's own (a barman or guard with no game too) stays as it is
+            if (ShadyDealer.GameOf(record) is var now && now != TableGame.None) return now == wanted;
+            if (Hosts.All.Any(h => string.Equals(record, h.Character, StringComparison.Ordinal))) return false;
+            s_hosts = new Dictionary<string, TableGame>(s_hosts, StringComparer.Ordinal) { [record] = wanted };
+            return true;
+        }
     }
 }
 

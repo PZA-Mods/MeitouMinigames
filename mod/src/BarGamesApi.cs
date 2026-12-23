@@ -8,7 +8,8 @@
 // Version 1: Totals, IsBusy(CharacterId), BusyNow, Changes. Version 2 (2026-11-28): Pad(caller, input), a controller press for the
 // arm-wrestling bout (PZA's WASD & Controller Support), and Totals.BeatHundredGuardian. Version 3 (2026-12-02): Ledger(), Wrestling(),
 // AtTable(CharacterId) (read-only dictionaries / table check for reflection callers; IsBusy/AtTable now cover both dealer and player),
-// and Totals.Dryouts. Members are never removed or changed; a later version adds members.
+// and Totals.Dryouts. Version 4 (2026-12-23): RegisterHost(characterRecordId, game), so another mod's own character can host a table.
+// Members are never removed or changed; a later version adds members.
 // The values are set in this mod's serial steps and swapped whole: read them from any thread.
 using Meitou.Simulation;
 
@@ -45,7 +46,7 @@ public sealed record BarTotals(long Hands, long Licks, long Girls, long BestChai
 
 public static class BarGamesApi
 {
-    public const int Version = 3;
+    public const int Version = 4;
 
     /// <summary>
     /// v2: a controller press for the table (PZA's WASD & Controller Support calls it, on the host's thread, while this mod's window is on top).
@@ -57,6 +58,23 @@ public static class BarGamesApi
     {
         try { return CrawlWindow.PadInput(input); }
         catch (Exception e) { Log.Few("pad.throw", $"pad from {caller}: {e.GetType().Name}: {e.Message}"); return false; }
+    }
+
+    /// <summary>
+    /// v4: every character of the record <paramref name="characterRecordId"/> hosts <paramref name="game"/>: "CatCrawlers" | "LootersRights" |
+    /// "ArmWrestling". The right-click row and the table then work on them as on this mod's own hosts. For a talk line that opens the table,
+    /// give the player's reply the dialogue effect 1001 or 1002: either one opens the game of the character being talked to. Your mod brings
+    /// the character, seats them and writes that talk. At the table they say this mod's own lines, and arm wrestling is still against the Shek
+    /// challengers, with Shek Kingdom respect for a first win.
+    /// Call it once at load, from any thread, and load after this mod: "loadAfter": ["pza.catcrawlers"] in your meitou.json (apiVersion 2).
+    /// It is not saved. True when they host that game now (asked for twice: still true). False: an unknown game, no record, or a record that
+    /// already hosts another game (this mod's own included).
+    /// </summary>
+    public static bool RegisterHost(string characterRecordId, string game)
+    {
+        bool ok = GuestHosts.Add(characterRecordId, game);
+        Log.Few("host.register", $"host from another mod: {characterRecordId} -> {game}: {(ok ? "ok" : "refused")}", 20);
+        return ok;
     }
 
     static volatile BarTotals s_totals = BarTotals.Empty;
