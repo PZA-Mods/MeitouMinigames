@@ -45,7 +45,8 @@ Find the **Shek Challenger** at Squin's bar and say **"Lock arms."**
 ## For other mods
 `PZA.CatCrawlers.BarGamesApi` (read it by reflection; see the comment at the top of `mod/src/BarGamesApi.cs`): the squad's ledger
 totals (`Ledger()`), the arm-wrestling record (`Wrestling()`), and whether a character is dealing or playing at an open table right now
-(`AtTable(id)`, so your mod can leave them be).
+(`AtTable(id)`, so your mod can leave them be). `RegisterHost(characterRecordId, game)` lets a character from your own mod
+host a game: `"CatCrawlers"`, `"LootersRights"` or `"ArmWrestling"`. Load after this mod.
 
 ## Build from Source
 
