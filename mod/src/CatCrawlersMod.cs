@@ -100,7 +100,7 @@ public sealed class DealerMenu : IUiExtension
         Counters.Add("menu.row_offered");
         var dealer = c.Target.Id;
         var selected = c.Selected;
-        var primary = new UiMenuVerb(Strings.T(game == TableGame.LootersRights ? "menu.raid" : game == TableGame.Overcharge ? "menu.overcharge" : "menu.play"), () => CrawlWindow.Ask(dealer, selected));
+        var primary = new UiMenuVerb(Strings.T(game == TableGame.LootersRights ? "menu.raid" : game == TableGame.Overcharge ? "menu.overcharge" : game == TableGame.ArmWrestling ? "menu.wrestle" : "menu.play"), () => CrawlWindow.Ask(dealer, selected));
 #if SANJIN   // not released yet (build.ps1 -Sanjin)
         if (game is TableGame.CatCrawlers or TableGame.LootersRights)
             return [primary, new UiMenuVerb(Strings.T("menu.sanjin"), () => CrawlWindow.Ask(dealer, selected, TableGame.Sanjin))];
