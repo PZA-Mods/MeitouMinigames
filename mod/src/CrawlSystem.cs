@@ -301,6 +301,18 @@ public sealed partial class CrawlSystem(Meitou.Simulation.Population.PopulationD
     /// it) and what `minigames status / tables / ledger` read.</summary>
     public static TablesView? View => s_view;
 
+    /// <summary>Is this character playing at an open table of the live world? (DealerTalk's quiet-table prefix, in the dialogue system's serial step.)</summary>
+    public static bool AtOpenTable(CharacterId player) =>
+        s_slot.Current is { } live && live._seats.Values.Any(t => t.Open && !t.Player.IsNone && t.Player == player);
+
+    /// <summary>The live world's open arm-wrestling tables (the scene's tick system reads it in its own serial step, after this system's).</summary>
+    public static IReadOnlyList<(int Seat, CharacterId Dealer, CharacterId Player)> WrestleTables(World world)
+    {
+        if (s_slot.Current is not { } live) return [];
+        return [.. live._seats.Values.Where(t => t.Open && t.Game == TableGame.ArmWrestling && !t.Dealer.IsNone && !t.Player.IsNone)
+            .Select(t => (t.Seat, t.Dealer, t.Player))];
+    }
+
     bool PublishSeat(World world, SeatTable t)
     {
         long money = Seats.MoneyOf(world, t.Seat);

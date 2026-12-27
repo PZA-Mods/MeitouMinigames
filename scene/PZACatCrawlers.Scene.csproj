@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PZA's Cat Crawlers for Meitou: the live arm-wrestling scene (author PZA, GPLv3 or later).
+       Built against a Meitou with pose and camera modifiers (0.39+). The main mod is built against an older Meitou and loads this assembly
+       by name (SceneLink.cs) only when ModContext.AddPoseModifier exists, so on an older game none of its references is resolved. It sits
+       at the mod folder's root (multiplayer parity hashes it) and is NOT listed in meitou.json's "assemblies". -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>PZACatCrawlers.Scene</AssemblyName>
+    <RootNamespace>PZA.CatCrawlers.Scene</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <Authors>PZA</Authors>
+    <Company>PZA</Company>
+    <Product>PZA's Cat Crawlers for Meitou: the live arm-wrestling scene</Product>
+    <Copyright>PZA, GPLv3 or later</Copyright>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=PZAMeitouCatCrawlers/scene</PathMap>
+  </PropertyGroup>
+  <!-- SceneMeitouDir: an unpacked Meitou 0.39+ (build.ps1 passes it via -p:SceneMeitouDir=...) -->
+  <PropertyGroup>
+    <MainDll Condition="'$(MainDll)' == ''">$(MSBuildThisFileDirectory)..\mod\bin\Release\net11.0\PZACatCrawlers.Meitou.dll</MainDll>
+  </PropertyGroup>
+  <ItemGroup><InternalsVisibleTo Include="scene_check" /></ItemGroup>
+  <ItemGroup>
+    <Reference Include="MeitouClient"><HintPath>$(SceneMeitouDir)\MeitouClient.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Simulation"><HintPath>$(SceneMeitouDir)\Meitou.Simulation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Core"><HintPath>$(SceneMeitouDir)\Meitou.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Data"><HintPath>$(SceneMeitouDir)\Meitou.Data.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="PZACatCrawlers.Meitou"><HintPath>$(MainDll)</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

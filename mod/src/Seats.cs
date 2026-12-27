@@ -35,6 +35,10 @@ public static class Seats
         return faction >= 0 && world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { } cold && cold.Faction == faction;
     }
 
+    /// <summary>The seat whose window shows this character's talk with that NPC (seats can share a faction, so the window decides; the net
+    /// shim asks the game). Without it: the seat that plays the character's faction, seat 0 when there is none.</summary>
+    public static Func<World, CharacterId, CharacterId, int> OfTalk = (w, _, player) => Math.Max(0, OfCharacter(w, player));
+
     /// <summary>The seat a character plays for (its faction's seat; -1: nobody's).</summary>
     public static int OfCharacter(World world, CharacterId id) =>
         world.Characters.TryResolveNext(id, out int slot) && world.Characters.Cold(slot) is { } cold ? OfFaction(world, cold.Faction) : -1;

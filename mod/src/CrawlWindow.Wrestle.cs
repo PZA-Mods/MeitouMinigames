@@ -64,6 +64,44 @@ public static partial class CrawlWindow
         return sb.ToString();
     }
 
+    /// <summary>The slim frame for the live scene (SceneLink): the whole screen, the middle left clear for the real wrestlers. The Shek and
+    /// his call down the left edge above you and your grit; the pages, PUSH / BRACE / HOLD PUSH and your answers down the right edge;
+    /// the meter, the Shek's mode and the three prompts along the bottom. The same widget names as the table, so one bind serves both.</summary>
+    // Everything ends above 0.72 of the screen at the edges: the game's own bottom bar stays as it is under the panels.
+    public static string WrestleLiveXml()
+    {
+        const double lx = 0.012, rx = 0.788, cw = 0.2;
+        string npc = Box("Widget", "Kenshi_FloatingPanelSkin", "NpcPanel", lx, 0.03, cw, 0.3,
+            Img("Dealer", 0.04, 0.05, 0.286, 0.34)
+            + Box("TextBox", "Kenshi_GenericTextBoxFlat", "DealerName", 0.36, 0.05, 0.6, 0.12, "<Property key=\"TextAlign\" value=\"Left VCenter\"/>")
+            + Txt("WShek", 0.36, 0.19, 0.6, 0.21, "Left Top", wrap: true)
+            + Box("Widget", "Kenshi_GenericTextBox", "", 0.04, 0.44, 0.92, 0.51, Txt("lbCall", 0.03, 0.06, 0.94, 0.88, "Left Top", wrap: true)));
+        string you = Box("Widget", "Kenshi_FloatingPanelSkin", "PlayerPanel", lx, 0.36, cw, 0.36,
+            Img("Player", 0.04, 0.05, 0.286, 0.29)
+            + Box("TextBox", "Kenshi_GenericTextBoxFlat", "PlayerName", 0.36, 0.05, 0.6, 0.105, "<Property key=\"TextAlign\" value=\"Left VCenter\"/>")
+            + Txt("WYou", 0.36, 0.17, 0.6, 0.19, "Left Top", wrap: true)
+            + Box("Widget", "Kenshi_GenericTextBoxFlatSkin", "", 0.04, 0.39, 0.92, 0.1,
+                Txt("MoneyLabel", 0.04, 0.1, 0.92, 0.8) + Txt("MoneyAmount", 0.04, 0.1, 0.92, 0.8, "Right VCenter"))
+            + Img("WGrit", 0.04, 0.53, 0.92, 0.085)
+            + Txt("WGritLb", 0.04, 0.62, 0.92, 0.08)
+            + Box("Button", "Kenshi_Button1", "BtnLeft", 0.04, 0.76, 0.92, 0.18));
+        string pages = Box("Button", "Kenshi_Button1", "BtnRules", rx, 0.03, 0.082, 0.045)
+            + Box("Button", "Kenshi_Button1", "BtnLedger", rx + 0.087, 0.03, 0.082, 0.045)
+            + Box("Button", "Kenshi_CloseButtonSkin", "BtnClose", rx + 0.176, 0.033, 0.022, 0.039);
+        string act = Box("Button", "Kenshi_Button1", "BtnPush", rx, 0.1, cw, 0.105)
+            + Box("Button", "Kenshi_Button1", "BtnBrace", rx, 0.215, cw, 0.06)
+            + Box("Button", "Kenshi_Button1", "BtnHold", rx, 0.285, cw, 0.06);
+        string answers = Box("Widget", "Kenshi_FloatingPanelSkin", "AnswersPanel", rx, 0.36, cw, 0.36,
+            Box("Widget", "Kenshi_GenericTextBox", "", 0.04, 0.04, 0.92, 0.92, Box("ListBox", "Kenshi_ListBoxEmpty", "Answers", 0.02, 0.03, 0.96, 0.94)));
+        var mid = new System.Text.StringBuilder();
+        mid.Append(Img("WFlash", 0.27, 0.2, 0.46, 0.5));
+        mid.Append(Img("WMeter", 0.3, 0.812, 0.4, 0.06));
+        mid.Append(Txt("WMode", 0.3, 0.712, 0.4, 0.035, "HCenter VCenter"));
+        for (int i = 0; i < 3; i++) mid.Append(Box("Button", "Kenshi_Button1", "BtnSeq" + i, 0.365 + i * 0.095, 0.752, 0.08, 0.05));
+        return "<MyGUI type=\"Layout\"><Widget type=\"Widget\" skin=\"PanelEmpty\" position_real=\"0 0 1 1\" layer=\"Window\" name=\"Root\">"
+            + npc + you + pages + act + answers + mid + "</Widget></MyGUI>";
+    }
+
     #region Actions
 
     /// <summary>A button of the bout (true when the event was one).</summary>
@@ -213,16 +251,21 @@ public static partial class CrawlWindow
         if (s_bout.Phase == WrestlePhase.Pinned && s_bout.PinnedLeft <= 0) s_bout.Reset();
         var w = s_bout;
         bool live = w.Phase is WrestlePhase.Countdown or WrestlePhase.Bout;
-        Image(b, "Felt", "felt_wide");
-        string set = ArmSet(pub);
-        Image(b, "WArms", $"w_{set}_{w.Frame:00}");
+        // the live scene (SceneLink): the real characters wrestle under the see-through table panel; else the felt and the painted arms
+        if (!s_useLive)
+        {
+            Image(b, "Felt", "felt_wide");
+            Image(b, "WArms", $"w_{ArmSet(pub)}_{w.Frame:00}");
+        }
         double now = s_wclock.Elapsed.TotalSeconds;
         if (now < s_shakeUntil)
         {
             Image(b, "WFlash", "w_flash");
             PzaWindow.Props(b, "WFlash", ("Alpha", Math.Clamp((s_shakeUntil - now) / 0.45, 0, 0.8).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)));
         }
-        Image(b, "WMeter", $"w_meter_{w.Frame:00}");
+        // seen from above a winning right arm goes to the LEFT of the screen: the live frame's meter is the mirrored set, so its marker
+        // goes the way the hands go, and between bouts stands in the middle as they do
+        Image(b, "WMeter", s_useLive ? $"w_meterm_{(w.Phase == WrestlePhase.Bet ? 16 : w.Frame):00}" : $"w_meter_{w.Frame:00}");
         Image(b, "WGrit", $"w_grit_{(int)Math.Round(Math.Clamp(w.PlayerGrit, 0, 1) * 10):00}");
         b.Text["WGritLb"] = Strings.TF("wrestle.grit", (int)Math.Round(w.PlayerGrit * 100));
 
@@ -237,7 +280,7 @@ public static partial class CrawlWindow
             WrestlePhase.Countdown => Strings.TF("wrestle.countdown", Math.Max(1, (int)Math.Ceiling(w.CountdownLeft))),
             WrestlePhase.Bout => Strings.T("wrestle.mode." + w.Mode) + (w.Braced ? "  " + Strings.T("wrestle.braced") : "") + (w.SlipLeft > 0 ? "  " + Strings.T("wrestle.slip") : ""),
             WrestlePhase.Pinned => Strings.T(w.End == WrestleEnd.Won ? "wrestle.pinned.won" : "wrestle.pinned.lost"),
-            _ => Strings.T("wrestle.mode.bet"),
+            _ => Strings.T(s_useLive ? "wrestle.live.mode.bet" : "wrestle.mode.bet"),
         };
         PzaWindow.Props(b, "WMode", ("TextColour", w.Mode is ShekMode.Telegraph or ShekMode.Surge && w.Phase == WrestlePhase.Bout ? Red : Gold));
         foreach (var t in new[] { "WYou", "WShek", "WGritLb" }) PzaWindow.Props(b, t, ("TextColour", Chalk));
@@ -267,12 +310,12 @@ public static partial class CrawlWindow
         var lines = new List<string>();
         for (int i = 0; i < rows.Count; i++) { lines.Add($"{i + 1}. {rows[i].Caption}"); s_rows.Add(rows[i].Do); }
         if (s_view == View.Rules)
-            lines.AddRange(PzaFit.Paragraphs(Window, "Answers", string.Join("\n\n", Enumerable.Range(1, 5).Select(i => Strings.T("wrestle.rules." + i)))));
+            lines.AddRange(PzaFit.Paragraphs(Window, "Answers", string.Join("\n\n", Enumerable.Range(1, s_useLive ? 7 : 5).Select(i => Strings.T((s_useLive ? "wrestle.live.rules." : "wrestle.rules.") + i)))));
         else if (s_view == View.Ledger)
         {
             var rec = new WrestleRecord();
             rec.Load(pub.Wrestle);
-            lines.AddRange(Strings.TF("wrestle.ledger", rec.Won, rec.Lost, rec.FirstWin[0] ? "x" : "-", rec.FirstWin[1] ? "x" : "-", rec.RespectGiven).Split('\n'));
+            lines.AddRange(Strings.TF("wrestle.ledger", rec.Won, rec.Lost, rec.FirstWin[0] ? "x" : "-", rec.FirstWin[1] ? "x" : "-", rec.FirstWin[2] ? "x" : "-", rec.FirstWin[3] ? "x" : "-", rec.RespectGiven).Split('\n'));
         }
         PzaWindow.Lines(b, "Answers", lines);
     }

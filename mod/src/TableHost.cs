@@ -16,7 +16,15 @@ namespace PZA.CatCrawlers;
 /// role (barman, guards) at its post instead of taking a player/dealer stool. Sealed: the post is in a place no path leads into (the
 /// casino's cashier cage, closed all round): the host is put there, not walked (TableHost.PutInside).</summary>
 public sealed record HostSpec(string Key, string Name, string Template, string Character, string Tag, string Town, string TownName, string Faction,
-    string FactionName, TableGame Game, Vector2? Anchor = null, Vector3? StandAt = null, Vector3? SitNear = null, bool Sealed = false);
+    string FactionName, TableGame Game, Vector2? Anchor = null, Vector3? StandAt = null, Vector3? SitNear = null, bool Sealed = false)
+{
+    /// <summary>The pit master: only where pit fighting is on, standing at the edge of the pit (SceneLink.Pit).</summary>
+    public bool AtPit { get; init; }
+    /// <summary>The race master: only where the foot race is on, beside its start (SceneLink.RacePost).</summary>
+    public bool AtTrack { get; init; }
+    /// <summary>Where such a host stands; null for everyone else, and while his game is off.</summary>
+    public (float X, float Z)? Post => AtPit ? SceneLink.Pit is { } p ? (p.X, p.Z - SceneLink.PitMasterOff) : null : AtTrack ? SceneLink.RacePost : null;
+}
 
 /// <summary>The hosts (their records live in PZACatCrawlers.mod).</summary>
 public static class Hosts
@@ -58,7 +66,19 @@ public static class Hosts
     public static readonly HostSpec CasinoCashier = new("casino-cashier", "casino cashier", "38-PZACatCrawlers.mod", "50388-rebirth.mod",
         "pza.catcrawlers:casino-cashier", "1082-gamedata.base", "Flats Lagoon", "1233-gamedata.base", "Tech Hunters", TableGame.Overcharge, CasinoCenter,
         new Vector3(19040.16f, 153.3f, 47382.5f), Sealed: true);
-    public static readonly HostSpec[] All = [Shady, Shek, CasinoBarman, CasinoSwamper, CasinoShady, CasinoShek, CasinoGuards, CasinoPatrons, CasinoCashier];
+    // The pit master of the Hub (user, 2026-12-20: "Pit Master is an NPC, the first Pit can be ... the Hub for now"): he stands by the pit's
+    // ring outside the bar; "Let's see the dogs." in his talk (code 1003) opens the pit (scene/PitScene.cs)
+    public const string PitMasterRecord = "79-PZACatCrawlers.mod";
+    public static readonly HostSpec PitMaster = new("pitmaster", "pit master", "80-PZACatCrawlers.mod", PitMasterRecord, "pza.catcrawlers:pit-master",
+        "18919-Newwworld.mod", "the Hub", "40551-rebirth.mod", "Trade Ninjas", TableGame.None) { AtPit = true };
+    // The race master outside Blister Hill (user, 2026-12-22: "Build it", the Holy Nation's foot race; 2026-12-23: "should be at Blister Hill,
+    // since that's close to Rebirth"): "Take me to the runners." (code 1004) opens the race (scene/FootScene.cs). 0.7.0 had him at Stack under
+    // RaceMasterAtStack: a save made then still has that one, and FootScene sends him away after the load.
+    public const string RaceMasterAtStack = "pza.catcrawlers:race-master";
+    public const string RaceMasterRecord = "102-PZACatCrawlers.mod";
+    public static readonly HostSpec RaceMaster = new("racemaster", "race master", "103-PZACatCrawlers.mod", RaceMasterRecord, "pza.catcrawlers:race-master-blister-hill",
+        "12628-Newwworld.mod", "Blister Hill", "1083-gamedata.base", "The Holy Nation", TableGame.None) { AtTrack = true };
+    public static readonly HostSpec[] All = [PitMaster, RaceMaster, Shady, Shek, CasinoBarman, CasinoSwamper, CasinoShady, CasinoShek, CasinoGuards, CasinoPatrons, CasinoCashier];
 
     /// <summary>The bar keepers a host sits by: every character record named "...Barman..." or "...Bartender..." (the generic Barman, the
     /// Hub's, Squin's and Admag's own, the Swamp's, Waystations'...), found once in the game's data at load (FindBarmen); the generic
@@ -85,11 +105,11 @@ public static class ShadyDealer
     /// <summary>The bars' barman (the generic "Barman": the Hub's "Bar blackmarket", Squin's bars): a host takes the free seat nearest to him.</summary>
     public const string Barman = "1187-gamedata.base";
 
-    /// <summary>Is this character record a host of ours (the Swamper Casino Dealer's, the Shady Dealer's, the Shek challenger's) or one another mod registered? Which game.</summary>
+    /// <summary>Is this character record a host of ours (the Swamper Casino Dealer's, the Shady Dealer's, the Shek challenger's)? Which game.</summary>
     public static TableGame GameOf(string record) =>
         string.Equals(record, Calls.DealerRecord, StringComparison.Ordinal) ? TableGame.CatCrawlers
         : Hosts.All.FirstOrDefault(h => string.Equals(record, h.Character, StringComparison.Ordinal)) is { } h ? h.Game
-        : GuestHosts.GameOf(record);
+        : TableGame.None;
 
     /// <summary>The game a character of <paramref name="record"/> standing at <paramref name="at"/> hosts: as <see cref="GameOf"/>, but the
     /// casino's games only at the casino (the cashier is a vanilla Tech Hunter shopkeeper record: the shops elsewhere stay shops).</summary>
@@ -97,39 +117,6 @@ public static class ShadyDealer
     {
         var g = GameOf(record);
         return g == TableGame.Overcharge && Vector2.Distance(new Vector2(at.X, at.Z), Hosts.CasinoCenter) >= 500f ? TableGame.None : g;
-    }
-}
-
-/// <summary>The hosts other mods bring (BarGamesApi.RegisterHost): character record -> game. Read every frame by the right-click menu and in
-/// the serial steps, so the map is never changed, only swapped whole.</summary>
-public static class GuestHosts
-{
-    static readonly object s_lock = new();
-    static volatile Dictionary<string, TableGame> s_hosts = new(StringComparer.Ordinal);
-
-    public static TableGame GameOf(string? record) => record is not null && s_hosts.TryGetValue(record, out var g) ? g : TableGame.None;
-
-    /// <summary>The games another mod's character may host: Overcharge belongs to the casino's machine, Sanjin is not released.</summary>
-    static TableGame Named(string? game) => game switch
-    {
-        nameof(TableGame.CatCrawlers) => TableGame.CatCrawlers,
-        nameof(TableGame.LootersRights) => TableGame.LootersRights,
-        nameof(TableGame.ArmWrestling) => TableGame.ArmWrestling,
-        _ => TableGame.None,
-    };
-
-    public static bool Add(string? record, string? game)
-    {
-        var wanted = Named(game);
-        if (wanted == TableGame.None || string.IsNullOrWhiteSpace(record)) return false;
-        lock (s_lock)
-        {
-            // one record, one game; a record of this mod's own (a barman or guard with no game too) stays as it is
-            if (ShadyDealer.GameOf(record) is var now && now != TableGame.None) return now == wanted;
-            if (Hosts.All.Any(h => string.Equals(record, h.Character, StringComparison.Ordinal))) return false;
-            s_hosts = new Dictionary<string, TableGame>(s_hosts, StringComparer.Ordinal) { [record] = wanted };
-            return true;
-        }
     }
 }
 
@@ -172,6 +159,7 @@ public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSys
     {
         // the main menu's background world (towns, no player: Meitou's NewGameLaunch.HandleMainMenu) is thrown away: no dealer there
         if (!world.Player.Exists) { Counters.Add($"{K}.no_player"); return; }
+        if ((spec.AtPit || spec.AtTrack) && spec.Post is null) return;   // his game is off on this Meitou: no host
         if (world.Tick < _nextTry) return;
         _nextTry = world.Tick + (long)MathF.Ceiling(3600f / Math.Max(1e-3f, world.TickSeconds));   // about a game hour (or a real one) later
         if (Find(world) is { } found)
@@ -184,7 +172,7 @@ public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSys
         var hub = data.Sites.FirstOrDefault(s => string.Equals(s.Record.Id, spec.Town, StringComparison.Ordinal));
         int faction = data.FactionIndex(spec.Faction);
         if (hub is null || faction < 0) { Log.Few($"{K}.nohub", $"{N}: not placed ({spec.TownName} {(hub is null ? "is not in this world" : "is there")}, {spec.FactionName} {(faction < 0 ? "missing" : "found")})"); return; }
-        var around = spec.Anchor ?? new Vector2(hub.Position.X, hub.Position.Z);
+        var around = spec.AtTrack && spec.Post is { } track ? new Vector2(track.X, track.Z) : spec.Anchor ?? new Vector2(hub.Position.X, hub.Position.Z);
         int id = Spawn(population, world, faction, spec.Template, hub.Index, around, 0, Ring, 200);
         if (id < 0 || world.Platoons.Find(id) is not { } platoon)
         {
@@ -251,6 +239,8 @@ public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSys
             {
                 var p = table.Next[s].Position;
                 float d2 = anchor is { } a ? Vector2.DistanceSquared(new Vector2(p.X, p.Z), a) : 0f;
+                // a race master left at another town by an older save is not walked across the map: he is on his way out (FootScene)
+                if (spec.AtTrack && spec.Post is { } line && Vector2.Distance(new Vector2(p.X, p.Z), new Vector2(line.X, line.Z)) > 3000f) { Counters.Add($"{K}.tend.elsewhere"); continue; }
                 // When multiple venues share a character record (e.g. Hub vs Flats Lagoon Casino), only claim the one near our venue
                 if ((spec.Anchor is null || d2 < 500f * 500f) && d2 < bestD2) { bestD2 = d2; me = s; }
             }
@@ -258,7 +248,13 @@ public sealed class TableHost(HostSpec spec, PopulationData? data, PopulationSys
         }
         if (me < 0) { Counters.Add($"{K}.tend.not_loaded"); return; }
         // Non-seated roles (Casino barman behind the counter, Tech Hunter guards at the door) stand at their assigned post
-        if (spec.StandAt is { } post)
+        Vector3? stand = spec.StandAt;
+        if (spec.Post is { } own)
+        {
+            float px = own.X, pz = own.Z;
+            stand = new Vector3(px, world.Walkability.GroundHeight(px, pz), pz);
+        }
+        if (stand is { } post)
         {
             float distPost = Vector2.Distance(new Vector2(table.Next[me].Position.X, table.Next[me].Position.Z), new Vector2(post.X, post.Z));
             if (spec.Sealed) PutInside(world, me, post, distPost);

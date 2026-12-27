@@ -23,7 +23,11 @@ namespace PZA.CatCrawlers;
 public static partial class CrawlWindow
 {
     public const string Id = "pza.catcrawlers";
-    public static PzaWindow Window = null!;
+    /// <summary>The window in use: the table, or (arm wrestling with the live scene) the slim frame around the real wrestlers.</summary>
+    public static PzaWindow Window => s_useLive ? s_live : s_main;
+    static PzaWindow s_main = null!, s_live = null!;
+    static bool s_useLive;
+    public const string LiveId = "pza.catcrawlers.wrestle";
 
     enum Anim { None, Deal, Reveal }
     const double DealSeconds = 0.42, RollSeconds = 1.15, FlipSeconds = 0.36;
@@ -128,23 +132,10 @@ public static partial class CrawlWindow
         Sfx.Setup(context);
         s_art = Path.Combine(context.Folder, "art");
         s_calls = new Calls(Texts, s_rng.Next);
-        Window = new PzaWindow(Id, LayoutXml)
-        {
-            Bind = Bind,
-            Event = OnEvent,
-            LoadPlace = () => s_place,
-            SavePlace = p => s_place = p,
-            OpenChanged = open =>
-            {
-                if (!open) ShaderLink.Hide();
-                if (open || !s_sitting) return;
-                // closed by its X or Escape: the player stands up
-                s_sitting = false;
-                Send(new CloseTable(s_calls.Leave()) { Tick = Now });
-                Counters.Add("window.stood_up");
-            },
-        };
-        PzaUi.Add(Window);
+        s_main = Make(Id, LayoutXml, movable: true);
+        s_live = Make(LiveId, WrestleLiveXml, movable: false);
+        PzaUi.Add(s_main);
+        PzaUi.Add(s_live);
         int missing = Calls.AllRecords().Count(r => Texts(r).Count == 0);
         Log.Line(missing == 0 ? "calls: every dealer line found in the game's dialogue records" : $"calls: {missing} dealer line record(s) not found: our own lines are used for those");
     }
@@ -156,6 +147,29 @@ public static partial class CrawlWindow
         if (r is null) return [];
         return [.. r.Strings.Where(kv => kv.Key.StartsWith("text", StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(kv.Value))
             .OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Value)];
+    }
+
+    static PzaWindow Make(string id, Func<string> xml, bool movable)
+    {
+        PzaWindow w = null!;
+        w = new PzaWindow(id, xml)
+        {
+            Bind = Bind,
+            Event = OnEvent,
+            LoadPlace = movable ? () => s_place : null,
+            SavePlace = movable ? p => s_place = p : null,
+            OpenChanged = open =>
+            {
+                if (!ReferenceEquals(w, Window)) return;   // the other form, put away when the table changed
+                if (!open) ShaderLink.Hide();
+                if (open || !s_sitting) return;
+                // closed by its X or Escape: the player stands up
+                s_sitting = false;
+                Send(new CloseTable(s_calls.Leave()) { Tick = Now });
+                Counters.Add("window.stood_up");
+            },
+        };
+        return w;
     }
 
     static long Now => s_ctx.Tick;
@@ -218,8 +232,16 @@ public static partial class CrawlWindow
             s_sitting = true;
             (s_dealer, s_player) = (pub.Dealer, pub.Player);
             s_game = pub.Game;
+            // arm wrestling with the live scene: the slim frame (the real wrestlers in the middle of the screen); else the table
+            bool live = s_game == TableGame.ArmWrestling && SceneLink.Active;
+            if (live != s_useLive)
+            {
+                var old = Window;
+                s_useLive = live;
+                if (old.IsOpen) old.Close();
+            }
             s_call = s_game == TableGame.Overcharge ? Strings.T(s_oc.Phase == ShiftPhase.Idle ? "oc.call.invite" : "oc.call.back")
-                : s_game == TableGame.ArmWrestling ? Strings.T("wrestle.call.invite")
+                : s_game == TableGame.ArmWrestling ? Strings.T(CrawlSystem.Pub.AtCasino ? "wrestle.call.invite.casino" : "wrestle.call.invite")
                 : s_game == TableGame.LootersRights
                 ? Strings.T(s_raid.Phase == RaidPhase.Out && s_raid.Player == Raider.Out ? "raid.call.back" : "raid.call.invite")
                 : s_table.Phase == Phase.Choose ? s_calls.Face(s_table.Face) : s_calls.Invite();
@@ -237,6 +259,11 @@ public static partial class CrawlWindow
             if (Window.IsOpen) Window.Close();
             Counters.Add("window.closed_by_game");
         }
+        // the live arm-wrestling scene (SceneLink): this game's own bout, while its window is open at the Shek's table
+        SceneLink.Local = s_sitting && Window.IsOpen && s_game == TableGame.ArmWrestling && s_useLive
+            ? new LocalBout(s_dealer, s_player, s_bout.Phase is WrestlePhase.Bout or WrestlePhase.Pinned ? Math.Clamp(s_bout.Balance, -1f, 1f) : 0f,
+                true)   // at the table, hands clasped, from the moment you sit (the stake is picked with the arms already up)
+            : null;
         if (s_game == TableGame.Overcharge && (Window.IsOpen || s_spinning)) OverchargeFrame();
         if (s_game == TableGame.ArmWrestling && Window.IsOpen) WrestleFrame();
         else if (s_game == TableGame.ArmWrestling && s_bout.Phase is WrestlePhase.Countdown or WrestlePhase.Bout) WrestleLeave();   // the window closed mid-bout
@@ -277,7 +304,7 @@ public static partial class CrawlWindow
     static bool PickRow(int row, string counter)
     {
         s_highlighted = -1;
-        Window.Host?.ClearSelection(Id, "Answers");   // a picked row is done: nothing stays marked (the list would grey it)
+        Window.Host?.ClearSelection(Window.Id, "Answers");   // a picked row is done: nothing stays marked (the list would grey it)
         if (row < 0 || row >= s_rows.Count) return false;
         Counters.Add(counter);
         s_rows[row]();
@@ -290,7 +317,7 @@ public static partial class CrawlWindow
         if (!Window.IsOpen || PzaUi.Typing || s_view != View.Table) return false;
         if (s_highlighted < 0 || s_highlighted >= s_rows.Count) return false;
         // Only when the table is the front window: with another window open on top, confirm belongs to that window (review on #1).
-        if (Window.Host?.OpenScreens is not { Count: > 0 } open || open[^1] != Id)
+        if (Window.Host?.OpenScreens is not { Count: > 0 } open || open[^1] != Window.Id)
         {
             Counters.Add("answers.pad_not_front");
             return false;
@@ -317,8 +344,8 @@ public static partial class CrawlWindow
     {
         s_view = view;
         s_highlighted = -1;
-        Window.Host?.ClearSelection(Id, "Answers");
-        if (view == View.Rules && s_calls.HowTo() is { Length: > 0 } how) s_call = how;
+        Window.Host?.ClearSelection(Window.Id, "Answers");
+        if (view == View.Rules && s_game != TableGame.ArmWrestling && s_calls.HowTo() is { Length: > 0 } how) s_call = how;
         Counters.Add("view." + view);
     }
 
@@ -474,8 +501,8 @@ public static partial class CrawlWindow
 
         // the page buttons and the close button
         PzaWindow.Enable(b, "BtnRules", "BtnLedger", "BtnClose");
-        b.Text["BtnRules"] = Strings.T(s_view == View.Rules ? "btn.table" : "btn.rules");
-        b.Text["BtnLedger"] = Strings.T(s_view == View.Ledger ? "btn.table" : "btn.ledger");
+        b.Text["BtnRules"] = Strings.T(s_view == View.Rules ? s_useLive ? "btn.table.live" : "btn.table" : "btn.rules");
+        b.Text["BtnLedger"] = Strings.T(s_view == View.Ledger ? s_useLive ? "btn.table.live" : "btn.table" : "btn.ledger");
         PzaWindow.Tooltip(b, "BtnRules", Strings.T("tip.rules"));
         PzaWindow.Tooltip(b, "BtnLedger", Strings.T("tip.ledger"));
         PzaWindow.Tooltip(b, "BtnClose", Strings.T("tip.close"));

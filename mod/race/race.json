@@ -1,0 +1,22 @@
+{
+  "_": "PZA's Minigames: the Holy Nation's foot race (author PZA, GPLv3 or later). Rules: mod/src/FootCore.cs, docs/foot-race-design.md. Five real characters run a straight track. A track is two points and the side the camera looks from; a new one is a new entry here.",
+  "rules": {
+    "laneWidth": 14, "gather": 60, "timeLimit": 120, "after": 12,
+    "tithe": 0.10, "oddsMin": 1.05, "oddsMax": 12,
+    "base": 0.84, "form": 0.07, "swing": 0.10,
+    "urgeBoost": 0.04, "urgeTime": 2.5, "windTime": 6, "urgePriced": 0.008
+  },
+  "faction": "1083-gamedata.base",
+  "record": "43394-rebirth.mod",
+  "template": "93-PZACatCrawlers.mod",
+  "fields": [
+    { "id": "green",    "low": 8,  "high": 20 },
+    { "id": "seasoned", "low": 25, "high": 40 },
+    { "id": "champion", "low": 50, "high": 68 }
+  ],
+  "stakes": [100, 250, 500, 1000, 2500],
+  "names": ["Orrin", "Tamsin", "Hale", "Wick", "Cade", "Sorrel", "Joss", "Barley", "Linnet", "Aldin", "Marrow", "Quill", "Perrin", "Ash", "Dunstan", "Rook"],
+  "tracks": [
+    { "id": "blister-hill", "town": "12628-Newwworld.mod", "x0": -38532, "z0": -41837, "x1": -39593, "z1": -40777, "side": 1, "radius": 400 }
+  ]
+}

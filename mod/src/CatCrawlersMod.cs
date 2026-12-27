@@ -31,9 +31,11 @@ public sealed class CatCrawlersMod : IMod
 
         context.AddSettings(Sfx.Settings);   // Settings > Mods: Table sounds on/off and volume (saved values applied before this returns)
         ShaderLink.Start(context);   // the shader-drawn Overcharge machine on Meitou 0.27.1+ (PZACatCrawlers.Shader.dll); the old drawing otherwise
+        SanjinWeatherLink.Start(context);   // Sanjin's weather on its battle lines (same assembly); plain red wells otherwise
         Log.Line($"bars: {Hosts.FindBarmen(context.Data)} bar keeper records (a host sits by the nearest)");
         context.AddSystem("pza.catcrawlers.table", b => new CrawlSystem(b.Data, b.Find<Meitou.Simulation.Population.PopulationSystem>(), b.Find<Meitou.Simulation.Production.ProductionSystem>(),
             b.Find<Meitou.Simulation.Aggro.AggroSystem>()?.Relations), SystemAnchor.End);
+        SceneLink.Start(context);   // the live arm-wrestling scene on Meitou 0.39+ (PZACatCrawlers.Scene.dll); the painted arms otherwise
         NetLink.Start(context);   // multiplayer on a Meitou with the networked mod API (PZACatCrawlers.Net.dll); single player only otherwise
         Admin.Register(context, version);   // the `minigames` console command (Meitou 0.25+): status for anyone, admin subcommands
         // the Shady Dealer's own "Deal me in." (his DIALOG_ACTION in PZACatCrawlers.mod, code 1001): seat the player at his table
@@ -56,8 +58,11 @@ public sealed class CatCrawlersMod : IMod
             Counters.Add("talk.lock_arms");
             CrawlSystem.SeatFromTalk(host, player, Math.Max(0, Seats.OfCharacter(act.World, player)));
         });
+        HookLink.Start(context);   // Meitou's official dialogue and key hooks (0.23.0+); DealerTalk patches only what they don't cover
         try { Log.Line(DealerTalk.Apply(context.Harmony)); }
         catch (Exception e) { Log.Line($"dealer talk: OFF (patching failed: {e.GetType().Name}: {e.Message})"); }
+        try { Log.Line(DealerTalk.ApplyQuiet(context.Harmony)); }
+        catch (Exception e) { Log.Line($"quiet table: OFF (patching failed: {e.GetType().Name}: {e.Message})"); }
         try { Log.Line(DealerTalk.ApplyKeys(context.Harmony)); }
         catch (Exception e) { Log.Line($"table keys: OFF (patching failed: {e.GetType().Name}: {e.Message})"); }
         try { Log.Line(CasinoNotForSale.Apply(context.Harmony)); }
@@ -70,6 +75,7 @@ public sealed class CatCrawlersMod : IMod
         context.AddUi(new DealerMenu());
         context.AddDebugCommand("Cat Crawlers: sit at the nearest dealer's table", c => { CrawlWindow.Ask(CharacterId.None, c.Selected); return "asked"; });
 #if SANJIN   // not released yet (build.ps1 -Sanjin)
+        context.AddDebugCommand("Sanjin: weather on every line / clear it (test)", _ => SanjinWindow.DebugWeather());
         context.AddDebugCommand("Sanjin: play at the nearest dealer's table", c => { CrawlWindow.Ask(CharacterId.None, c.Selected, TableGame.Sanjin); return "asked"; });
 #endif
         context.AddDebugCommand("Cat Crawlers: counters to the log", _ => { Log.Line("counters: " + Counters.Dump()); return "logged"; });
@@ -100,7 +106,7 @@ public sealed class DealerMenu : IUiExtension
         Counters.Add("menu.row_offered");
         var dealer = c.Target.Id;
         var selected = c.Selected;
-        var primary = new UiMenuVerb(Strings.T(game == TableGame.LootersRights ? "menu.raid" : game == TableGame.Overcharge ? "menu.overcharge" : game == TableGame.ArmWrestling ? "menu.wrestle" : "menu.play"), () => CrawlWindow.Ask(dealer, selected));
+        var primary = new UiMenuVerb(Strings.T(game == TableGame.LootersRights ? "menu.raid" : game == TableGame.Overcharge ? "menu.overcharge" : "menu.play"), () => CrawlWindow.Ask(dealer, selected));
 #if SANJIN   // not released yet (build.ps1 -Sanjin)
         if (game is TableGame.CatCrawlers or TableGame.LootersRights)
             return [primary, new UiMenuVerb(Strings.T("menu.sanjin"), () => CrawlWindow.Ask(dealer, selected, TableGame.Sanjin))];

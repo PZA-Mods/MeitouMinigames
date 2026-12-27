@@ -34,6 +34,13 @@ public sealed class TableSoundSettings
 
     [Setting(ShaderLabel, Hint = ShaderHint)]
     public bool ShaderMachine { get; set; } = true;
+
+    public const string LiveLabel = "Arm wrestling: the real characters, seen from above";
+    public const string LiveHint = "Meitou 0.39 or newer: you and the Shek lock your real arms over a table and the camera looks down on it. "
+        + "Off, or on an older Meitou, the painted arms are shown.";
+
+    [Setting(LiveLabel, Hint = LiveHint)]
+    public bool LiveWrestling { get; set; } = true;
 }
 
 static class Sfx

@@ -186,10 +186,13 @@ public static class Admin
         }
     }
 
+    [ThreadStatic] static object? s_lastCtx;
+
     static string ConsoleBoxed(object ctx)
     {
         try
         {
+            s_lastCtx = ctx;
             var args = (s_args?.GetValue(ctx) as IEnumerable<string> ?? []).Select(a => a.Trim()).Where(a => a.Length > 0).ToList();
             long tick = s_tick?.GetValue(ctx) is long t ? t : 0;
             var enqueue = s_enqueue?.GetValue(ctx) as Action<SimCommand>;
@@ -212,6 +215,16 @@ public static class Admin
             case "help": return Help();
             case "status": return Status(view, joined);
             case "tables": return Tables(view);
+            case "sit":    // as the F10 row: the selected character sits at the nearest dealer's table (this game's own seat; for tests and pads)
+                if (s_selected?.GetValue(s_lastCtx) is IReadOnlyList<CharacterId> sel && sel.Count > 0) { CrawlWindow.Ask(CharacterId.None, sel); return "minigames sit: asked"; }
+                return "minigames sit: select one of your characters first";
+            case "tune":   // the live arm-wrestling scene's numbers (display only, this game only, never saved)
+                if (rest.Count == 0) return "minigames tune: " + (SceneLink.Tune.IsEmpty ? "nothing set" : string.Join(", ", SceneLink.Tune.OrderBy(k => k.Key).Select(k => $"{k.Key}={k.Value:0.###}")));
+                if (rest.Count == 2 && rest[1] == "off") { SceneLink.Tune.TryRemove(rest[0], out _); return $"minigames tune: {rest[0]} back to its default"; }
+                if (rest.Count != 2 || !float.TryParse(rest[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float tv))
+                    return "minigames tune <key> <number | off>";
+                SceneLink.Tune[rest[0]] = tv;
+                return $"minigames tune: {rest[0]} = {tv:0.###}";
             case "ledger": return Ledger(view, rest.FirstOrDefault());
             case "on" or "off" or "reload":
                 return Send(enqueue, tick, joined, sub);

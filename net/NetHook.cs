@@ -50,6 +50,17 @@ public static class NetHook
             catch { }
             return faction == w.Player.Faction ? 0 : -1;
         };
+        Seats.OfTalk = static (w, npc, player) =>
+        {
+            try
+            {
+                if (w.SystemOf<Meitou.Simulation.Dialogue.DialogueSystem>() is { } talks)
+                    foreach (var s in w.Players.Seats)
+                        if (talks.PublishConversation(w, s) is { } view && view.Npc == npc && view.Player == player) return s.Id;
+            }
+            catch { }
+            return Math.Max(0, Seats.OfCharacter(w, player));
+        };
         Seats.All = w =>
         {
             try { return [.. w.Players.Seats.Select(s => s.Id)]; }

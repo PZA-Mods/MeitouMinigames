@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PZA's Cat Crawlers for Meitou: Meitou's official hooks for the tables (author PZA, GPLv3 or later).
+       Built against a Meitou with IDialogueChoiceFilter and UiRegistration.AddKeyInput (0.23.0+). The main mod is built against 0.21.0 and
+       loads this assembly by name (HookLink.cs) only where both exist; an older game keeps the mod's own patches. It sits at the mod
+       folder's root (multiplayer parity hashes it) and is NOT listed in meitou.json's "assemblies". -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>PZACatCrawlers.Hooks</AssemblyName>
+    <RootNamespace>PZA.CatCrawlers.Hooks</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Version>0.1.0</Version>
+    <Authors>PZA</Authors>
+    <Company>PZA</Company>
+    <Product>PZA's Cat Crawlers for Meitou: official hooks</Product>
+    <Copyright>PZA, GPLv3 or later</Copyright>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=PZAMeitouCatCrawlers/hooks</PathMap>
+  </PropertyGroup>
+  <!-- HooksMeitouDir: an unpacked Meitou 0.23.0+ (build.ps1 passes it via -p:HooksMeitouDir=...) -->
+  <PropertyGroup>
+    <MainDll Condition="'$(MainDll)' == ''">$(MSBuildThisFileDirectory)..\mod\bin\Release\net11.0\PZACatCrawlers.Meitou.dll</MainDll>
+  </PropertyGroup>
+  <ItemGroup><InternalsVisibleTo Include="hooks_check" /></ItemGroup>
+  <ItemGroup>
+    <Reference Include="MeitouClient"><HintPath>$(HooksMeitouDir)\MeitouClient.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Simulation"><HintPath>$(HooksMeitouDir)\Meitou.Simulation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Core"><HintPath>$(HooksMeitouDir)\Meitou.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Meitou.Data"><HintPath>$(HooksMeitouDir)\Meitou.Data.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="PZACatCrawlers.Meitou"><HintPath>$(MainDll)</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

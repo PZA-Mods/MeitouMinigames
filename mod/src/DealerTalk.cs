@@ -1,7 +1,8 @@
 // PZA's Cat Crawlers for Meitou. Author: PZA. Licence: GPLv3 or later.
 // The dealer's own conversation leads to the table (the user, 2026-11-20: the vanilla dialogue "was intuitively the first option I picked").
 // When the player answers a Swamper Casino Dealer's offer with his own "Sure, why not." line (DIALOGUE_LINE 48364-Dialogue.mod, the reply
-// that pays the vanilla text game's 100 cats), a prefix on Meitou's DialogueSystem.Choose ends the conversation instead, before the
+// that pays the vanilla text game's 100 cats), Meitou's IDialogueChoiceFilter (0.23.0+: HookLink, hooks/TableHooks.cs) or, before it, a
+// prefix on DialogueSystem.Choose ends the conversation instead, before the
 // reply's effects run (so the vanilla 100 cats are not taken), and asks CrawlSystem to seat the player at that dealer's table: the stake is
 // then chosen at the table, as with the right-click row. Every other line of every conversation runs as before.
 // Runs in DialogueSystem's serial input step; CrawlSystem (registered after it, SystemAnchor.End) takes the seat in the same step.
@@ -27,6 +28,7 @@ public static class DealerTalk
 
     public static string Apply(Harmony h)
     {
+        if (HookLink.Choices) return "dealer talk: Meitou's dialogue choice hook (the dealer's \"Sure, why not.\" seats you at the table)";
         var system = AccessTools.TypeByName("Meitou.Simulation.Dialogue.DialogueSystem");
         var convo = system?.GetNestedType("Conversation", BindingFlags.NonPublic | BindingFlags.Public);
         var choose = system is null || convo is null ? null : AccessTools.Method(system, "Choose", [typeof(World), convo, typeof(int)]);
@@ -44,11 +46,52 @@ public static class DealerTalk
     /// <summary>Is <paramref name="reply"/> the dealer's "yes"? (Pure; the offline tests call it.)</summary>
     public static bool IsYes(string? replyRecord) => string.Equals(replyRecord, YesReply, StringComparison.Ordinal);
 
-    /// <summary>The talk belongs to a remote seat (Conversation.Seat above 0). False when it cannot tell.</summary>
-    static bool RemoteSeat(object convo)
+    /// <summary>A quiet table (2026-12-20: a Shek Warrior's "An outsider..." greeting opened over the arm-wrestling table at Squin, covered it
+    /// and took the stake click): while a character plays at an open table, nobody starts a conversation with them. A talk the player starts
+    /// (PlayerTalkToMe) still opens. Prefix on DialogueSystem.Start(World, npc, player, ev, ...), whose first four parameters are the same
+    /// on every Meitou from 0.21; skipping it is the game's own "not opened" outcome.</summary>
+    public static string ApplyQuiet(Harmony h)
     {
-        try { return s_seat?.GetValue(convo) is int seat && seat > 0; }
-        catch { return false; }
+        var system = AccessTools.TypeByName("Meitou.Simulation.Dialogue.DialogueSystem");
+        var start = system?.GetMethods(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public).FirstOrDefault(m => m.Name == "Start"
+            && m.GetParameters() is { Length: >= 4 } ps && ps[0].ParameterType == typeof(World) && ps[1].ParameterType == typeof(CharacterId)
+            && ps[2].ParameterType == typeof(CharacterId) && ps[3].ParameterType == typeof(int));
+        if (start is null) return "quiet table: OFF (the game lacks DialogueSystem.Start(World, npc, player, event)): a passer-by's talk can open over a table";
+        h.Patch(start, prefix: new HarmonyMethod(AccessTools.Method(typeof(DealerTalk), nameof(StartPrefix))));
+        return "quiet table: patched DialogueSystem.Start prefix (nobody starts a conversation with a character playing at a table)";
+    }
+
+    static bool StartPrefix(World __0, CharacterId __1, CharacterId __2, int __3)
+    {
+        try
+        {
+            if (__3 == DialogueEvents.PlayerTalkToMe || !CrawlSystem.AtOpenTable(__2)) return true;
+            Counters.Add("talk.quiet_table");
+            Log.Few("talk.quiet", $"quiet table: a conversation (event {__3}, npc slot {__1.Slot}) not opened: its player (slot {__2.Slot}) is at a table", 5);
+            return false;
+        }
+        catch { return true; }
+    }
+
+    /// <summary>The rule both ways in share (Meitou's choice filter on 0.23.0+, the Choose patch before it): true = the reply is the dealer's
+    /// "yes" and the player gets a seat, so the talk must end without the reply's effects. <paramref name="talkSeat"/>: the seat whose window
+    /// shows the talk, null when the caller cannot tell (Meitou's hook does not say; Seats.OfTalk finds it).</summary>
+    public static bool Claim(World world, string? replyRecord, string text, CharacterId dealer, CharacterId player, int? talkSeat)
+    {
+        if (!IsYes(replyRecord)) return false;
+        if (!CrawlSystem.WorldOn) { Counters.Add("talk.tables_off"); return false; }   // `minigames off`: the dealer's own text game
+        int seat = talkSeat ?? Seats.OfTalk(world, dealer, player);
+        // multiplayer: no table can be shown for a remote seat or on a server's world: the dealer's own text game runs (vanilla)
+        if ((!Seats.Net && seat > 0) || Multiplayer.NoTable(world))
+        {
+            Counters.Add("talk.mp_vanilla");
+            Log.Few("talk.mp", $"dealer talk: \"{text}\" in a multiplayer game -> the vanilla game (card tables need the game's own world)", 3);
+            return false;
+        }
+        CrawlSystem.SeatFromTalk(dealer, player, seat);
+        Counters.Add("talk.yes_to_table");
+        Log.Few("talk.yes", $"dealer talk: \"{text}\" -> the table (dealer slot {dealer.Slot}, player slot {player.Slot})", 5);
+        return true;
     }
 
     static bool ChoosePrefix(World __0, object __1, int __2)
@@ -61,22 +104,10 @@ public static class DealerTalk
             if (choices[__2] is not System.Runtime.CompilerServices.ITuple item || item.Length < 2) return true;
             var reply = item[0] as DialogueNode;
             if (!IsYes(reply?.StringId)) return true;
-            string text = item[1] as string ?? "";
-            // multiplayer: no table can be shown for a remote seat or on a server's world: the dealer's own text game runs (vanilla)
-            if (!CrawlSystem.WorldOn) { Counters.Add("talk.tables_off"); return true; }   // `minigames off`: the dealer's own text game
-            if ((!Seats.Net && RemoteSeat(__1)) || Multiplayer.NoTable(__0))
-            {
-                Counters.Add("talk.mp_vanilla");
-                Log.Few("talk.mp", $"dealer talk: \"{text}\" in a multiplayer game -> the vanilla game (card tables need the game's own world)", 3);
-                return true;
-            }
             var dealer = (CharacterId)s_npc!.GetValue(__1)!;
             var player = (CharacterId)s_player!.GetValue(__1)!;
+            if (!Claim(__0, reply?.StringId, item[1] as string ?? "", dealer, player, s_seat?.GetValue(__1) is int cs ? cs : 0)) return true;
             s_ended!.SetValue(__1, true);   // the conversation ends here; the reply's effects (the vanilla 100 cats) never run
-            int seat = s_seat?.GetValue(__1) is int cs ? cs : 0;
-            CrawlSystem.SeatFromTalk(dealer, player, seat);
-            Counters.Add("talk.yes_to_table");
-            Log.Few("talk.yes", $"dealer talk: \"{text}\" -> the table (dealer slot {dealer.Slot}, player slot {player.Slot})", 5);
             return false;
         }
         catch (Exception e)
@@ -90,7 +121,8 @@ public static class DealerTalk
     public static string ApplyKeys(Harmony h)
     {
         var parts = new List<string>();
-        var dw = AccessTools.TypeByName("Meitou.Game.Ui.DialogueWindow");
+        // 0.23.0+: the number keys come through Meitou's own interface keys (HookLink); the pad and the arrows have no official hook
+        var dw = HookLink.Keys ? null : AccessTools.TypeByName("Meitou.Game.Ui.DialogueWindow");
         var method = dw is null ? null : AccessTools.Method(dw, "DialogueKey", [typeof(Meitou.Game.Host.Input.Key)]);
         if (method is not null)
         {
@@ -115,7 +147,7 @@ public static class DealerTalk
         }
         return parts.Count > 0
             ? "table keys: patched (" + string.Join(", ", parts) + ")"
-            : "table keys: OFF (DialogueWindow.DialogueKey / MyGuiScreenHost.ListKey not found): pick answers with the mouse";
+            : "table keys: OFF (DialogueWindow.DialogueKey / MyGuiScreenHost.ListKey not found): pick answers with the mouse" + (HookLink.Keys ? " or 1-9" : "");
     }
 
     static void ListKeyPrefix() => CrawlWindow.InListKey = true;
@@ -136,14 +168,17 @@ public static class DealerTalk
 
     static void DialogueKeyPostfix(Meitou.Game.Host.Input.Key __0, ref bool __result)
     {
-        if (__result) return;
-        try
-        {
-            if (CrawlWindow.HandleKey(__0)) __result = true;
-        }
+        if (!__result && TableKey(__0)) __result = true;
+    }
+
+    /// <summary>A key at an open table (1-9 pick an answer): true when the table took it. Never throws: Meitou drops a key handler that does.</summary>
+    public static bool TableKey(Meitou.Game.Host.Input.Key key)
+    {
+        try { return CrawlWindow.HandleKey(key); }
         catch (Exception e)
         {
             Log.Few("keys.throw", $"table keys: {e.GetType().Name}: {e.Message}");
+            return false;
         }
     }
 }

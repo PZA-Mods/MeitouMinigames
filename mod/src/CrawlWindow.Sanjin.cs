@@ -12,6 +12,7 @@ using System.Numerics;
 using System.Text;
 using Meitou.Data.Ui;
 using Meitou.Game.Ui;
+using Meitou.Localisation;
 using Meitou.Modding;
 using Meitou.Simulation;
 using PZA.MeitouUi;
@@ -66,13 +67,40 @@ public static class SanjinWindow
     static string Box(string type, string skin, string name, double x, double y, double w, double h, string inner = "") =>
         $"<Widget type=\"{type}\" skin=\"{skin}\" position_real=\"{F(x)} {F(y)} {F(w)} {F(h)}\"{(name.Length > 0 ? $" name=\"{name}\"" : "")}>{inner}</Widget>";
     static string Img(string name, double x, double y, double w, double h) => Box("ImageBox", "ImageBox", name, x, y, w, h);
-    static string Txt(string name, double x, double y, double w, double h, string align = "Left VCenter", bool wrap = false) =>
+    static string Look(string? font, string? ink) =>
+        (font is null ? "" : $"<Property key=\"FontName\" value=\"{font}\"/>") + (ink is null ? "" : $"<Property key=\"TextColour\" value=\"{ink}\"/>");
+    static string Txt(string name, double x, double y, double w, double h, string align = "Left VCenter", bool wrap = false,
+        string? font = null, string? ink = SanjinLook.Main) =>
         Box("TextBox", "Kenshi_TextboxStandardText", name, x, y, w, h,
-            $"<Property key=\"TextAlign\" value=\"{align}\"/>" + (wrap ? "<Property key=\"WordWrap\" value=\"true\"/>" : ""));
-    static string Btn(string name, double x, double y, double w, double h, string skin = "Kenshi_Button1") =>
-        Box("Button", skin, name, x, y, w, h);
+            $"<Property key=\"TextAlign\" value=\"{align}\"/>" + (wrap ? "<Property key=\"WordWrap\" value=\"true\"/>" : "") + Look(font, ink));
+    static string Btn(string name, double x, double y, double w, double h, string skin = "Kenshi_Button1", string? font = SanjinLook.SlabSmall,
+        string? ink = SanjinLook.Main) => Box("Button", skin, name, x, y, w, h, Look(skin == "Kenshi_Button1" ? font : null, ink));
     static string Invisible(string name, double x, double y, double w, double h) =>
         Box("Button", "Kenshi_Button1", name, x, y, w, h, "<Property key=\"Alpha\" value=\"0\"/>");
+    /// <summary>A picture of ours (art/...png) laid in the layout itself.</summary>
+    static string Pic(string name, string rel, double x, double y, double w, double h) =>
+        Box("ImageBox", "ImageBox", name, x, y, w, h, $"<Property key=\"ImageTexture\" value=\"file:{Path.Combine(s_art, rel + ".png")}\"/>");
+    const string Ui = "duel/ui/meitou/";
+    /// <summary>A Meitou plate floating over the world: a soft shadow under it, the plate picture, then its content. Hide the panel by name
+    /// and Bind hides its shadow too (<see cref="Plated"/>).</summary>
+    static string Plate(string name, string plate, double x, double y, double w, double h, string inner)
+    {
+        double mx = 0.012 * w + 0.006, my = 0.012 * h + 0.008;
+        return Pic(name + "Sh", Ui + "shadow", x - mx, y - my + 0.006, w + 2 * mx, h + 2 * my)
+            + Box("Widget", "PanelEmpty", name, x, y, w, h, Pic(name + "Bg", Ui + plate, 0, 0, 1, 1) + inner);
+    }
+    /// <summary>The one primary action of a screen: worn paper, its label, a clear button over both (Bind keeps the label = the button's text).</summary>
+    static string PaperBtn(string name, double x, double y, double w, double h) =>
+        Pic(name + "Pp", Ui + "paper", x, y, w, h)
+        + Txt(name + "Lb", x, y, w, h, "HCenter VCenter", font: SanjinLook.Slab, ink: SanjinLook.Paper)
+        + Invisible(name, x, y, w, h);
+    static readonly string[] Plated = ["SHeader", "SLeftRail", "SHandTray", "SPrev", "SSetup", "SMedic", "SOverlay", "SPouch"];
+    static readonly string[] Papers = ["BtnSPlay", "BtnSStart", "BtnSOverA"];
+
+    // Root at 1080 lines: 0.886 x 0.912 of 1920 x 1080 = 1701 x 985 px. A square of p pixels in a box of (bw, bh) root fractions:
+    const double RootW = 0.886 * 1920, RootH = 0.912 * 1080;
+    static double SqW(double p, double parentW) => p / (parentW * RootW);
+    static double SqH(double p, double parentH) => p / (parentH * RootH);
 
     static long Now => s_ctx.Tick;
     static void Send(SimCommand c) { if (!Multiplayer.Send(c)) s_ctx.Enqueue(c); }
@@ -89,6 +117,7 @@ public static class SanjinWindow
             SavePlace = p => s_place = p,
             OpenChanged = open =>
             {
+                if (!open) SanjinWeatherLink.Hide();
                 if (open || !s_sitting) return;
                 s_sitting = false;
                 Send(new CloseTable("") { Tick = Now });
@@ -98,69 +127,81 @@ public static class SanjinWindow
         PzaUi.Add(Window);
     }
 
+    const double FieldX = 0.193, FieldY = 0.058, FieldW = 0.799, FieldH = 0.728;
+    const double RailW = 0.177, RailH = 0.930;
+    const double RowPad = 0.012, DivH = 0.034, RowGap = 0.008;
+    static readonly double RowH = (1 - 2 * RowPad - DivH - 5 * RowGap) / 6;   // in the field plate
+
     public static string LayoutXml()
     {
-        var sb = new StringBuilder(16384);
+        var sb = new StringBuilder(24576);
 
-        // Top header bar
-        sb.Append(Box("Widget", "Kenshi_GenericTextBoxFlat", "SHeader", 0.008, 0.008, 0.984, 0.042,
-            Txt("STitle", 0.012, 0.05, 0.70, 0.9, "Left VCenter")
-            + Btn("BtnSPouch", 0.720, 0.1, 0.118, 0.8)
-            + Btn("BtnSRules", 0.845, 0.1, 0.122, 0.8)
-            + Btn("BtnSClose", 0.974, 0.1, 0.020, 0.8, "Kenshi_CloseButtonSkin")));
+        // Header: a slim floating plate, SANJIN in the slab type, the table's line beside it
+        sb.Append(Plate("SHeader", "plate_header", 0.008, 0.002, 0.984, 0.050,
+            Txt("STitleA", 0.012, 0.05, 0.08, 0.9, "Left VCenter", font: SanjinLook.SlabLarge, ink: SanjinLook.Brass)
+            + Txt("STitle", 0.095, 0.05, 0.62, 0.9, "Left VCenter", ink: SanjinLook.Muted)
+            + Btn("BtnSPouch", 0.720, 0.14, 0.118, 0.72)
+            + Btn("BtnSRules", 0.845, 0.14, 0.122, 0.72)
+            + Btn("BtnSClose", 0.974, 0.12, 0.020, 0.76, "Kenshi_CloseButtonSkin")));
 
         // Left command rail (x: 0.008..0.185, y: 0.058..0.988)
+        double ringW = SqW(64, RailW), ringH = SqH(64, RailH), gemW = SqW(20, RailW), gemH = SqH(20, RailH);
+        string Side(string p, double top)
+        {
+            double cx = 0.725, cy = top + 0.1225;
+            return Txt($"S{p}Fac", 0.05, top, 0.9, 0.04, font: SanjinLook.Slab)
+                + Txt(p == "E" ? "SEMeta" : "SPTurn", 0.05, top + 0.037, 0.9, 0.032, ink: SanjinLook.Muted)
+                + Pic($"S{p}LeadWell", Ui + "well_slot", 0.04, top + 0.072, 0.44, 0.196)
+                + Img($"S{p}Leader", 0.05, top + 0.077, 0.42, 0.186)
+                + Pic($"S{p}Ring", Ui + "tote", cx - ringW / 2, cy - ringH / 2, ringW, ringH)
+                + Txt($"S{p}Total", cx - ringW / 2, cy - ringH / 2, ringW, ringH, "HCenter VCenter", font: SanjinLook.Slab, ink: SanjinLook.Cream)
+                + Img($"S{p}Life0", cx - 0.055 - gemW / 2, cy + ringH / 2 + 0.012, gemW, gemH)
+                + Img($"S{p}Life1", cx + 0.055 - gemW / 2, cy + ringH / 2 + 0.012, gemW, gemH)
+                + Txt($"S{p}Counts", 0.50, cy + ringH / 2 + 0.036, 0.45, 0.03, "HCenter VCenter", ink: SanjinLook.Muted);
+        }
         var left = new StringBuilder();
-        left.Append(Txt("SEFac", 0.05, 0.015, 0.9, 0.04));
-        left.Append(Txt("SEMeta", 0.05, 0.052, 0.9, 0.032));
-        left.Append(Img("SELeader", 0.05, 0.092, 0.42, 0.18));
-        left.Append(Txt("SETotal", 0.50, 0.095, 0.45, 0.085, "HCenter VCenter"));
-        left.Append(Txt("SELives", 0.50, 0.185, 0.45, 0.045, "HCenter VCenter"));
-        left.Append(Txt("SECounts", 0.05, 0.28, 0.9, 0.035, "HCenter VCenter"));
+        left.Append(Side("E", 0.015));
+        left.Append(Txt("SWeatherHd", 0.05, 0.300, 0.9, 0.03, "HCenter VCenter", font: SanjinLook.SlabSmall, ink: SanjinLook.Muted));
+        left.Append(Box("Widget", "PanelEmpty", "SWeatherBox", 0.05, 0.334, 0.9, 0.17,
+            Img("SWeatherBg", 0, 0, 1, 1)
+            + Txt("SWeatherTx", 0.06, 0.08, 0.88, 0.84, "HCenter VCenter", wrap: true, font: SanjinLook.Serif, ink: SanjinLook.Cream)));
+        left.Append(Side("P", 0.525));
+        left.Append(Btn("BtnSLeader", 0.05, 0.850, 0.9, 0.058, font: SanjinLook.SlabSmall, ink: SanjinLook.Brass));
+        left.Append(Btn("BtnSPass", 0.05, 0.918, 0.9, 0.060, font: SanjinLook.SlabSmall, ink: SanjinLook.Bad));
+        sb.Append(Plate("SLeftRail", "plate_rail", 0.008, FieldY, RailW, RailH, left.ToString()));
 
-        // Weather box
-        left.Append(Box("Widget", "Kenshi_GenericTextBox", "SWeatherBox", 0.05, 0.34, 0.9, 0.17,
-            Txt("SWeatherHd", 0.05, 0.06, 0.9, 0.22, "HCenter VCenter")
-            + Txt("SWeatherTx", 0.06, 0.30, 0.88, 0.64, "HCenter Top", wrap: true)));
-
-        // Player block
-        left.Append(Txt("SPFac", 0.05, 0.535, 0.9, 0.04));
-        left.Append(Txt("SPTurn", 0.05, 0.572, 0.9, 0.032));
-        left.Append(Img("SPLeader", 0.05, 0.612, 0.42, 0.18));
-        left.Append(Txt("SPTotal", 0.50, 0.615, 0.45, 0.085, "HCenter VCenter"));
-        left.Append(Txt("SPLives", 0.50, 0.705, 0.45, 0.045, "HCenter VCenter"));
-        left.Append(Txt("SPCounts", 0.05, 0.80, 0.9, 0.035, "HCenter VCenter"));
-        left.Append(Btn("BtnSLeader", 0.05, 0.85, 0.9, 0.062));
-        left.Append(Btn("BtnSPass", 0.05, 0.922, 0.9, 0.064));
-        sb.Append(Box("Widget", "Kenshi_GenericTextBox", "SLeftRail", 0.008, 0.058, 0.177, 0.930, left.ToString()));
-
-        // Wide 6-row battlefield (x: 0.193..0.992, y: 0.058..0.786)
-        double bx = 0.193, bw = 0.799, rowH = 0.112, gap = 0.006, divH = 0.022;
-        double y = 0.058;
+        // Battlefield: one plate, six wells (3 enemy lines, the divider, 3 player lines)
+        var field = new StringBuilder();
+        double y = RowPad, rowPx = RowH * FieldH * RootH, rowWpx = 0.984 * FieldW * RootW;
+        double toteW = 62 / rowWpx, toteH = 62 / rowPx, iconW = 28 / rowWpx, iconH = 28 / rowPx;
+        double cardH = 0.90, cardW = cardH * rowPx * 420 / 588 / rowWpx, cardStep = cardW + 8 / rowWpx, startX = 0.160;
         for (int r = 0; r < 6; r++)
         {
             if (r == 3)
             {
-                sb.Append(Txt("SDivider", bx, y, bw, divH, "HCenter VCenter"));
-                y += divH;
+                field.Append(Pic("SDivBg", Ui + "plate_divider", 0.35, y + 0.002, 0.30, DivH - 0.004));
+                field.Append(Txt("SDivider", 0.008, y, 0.984, DivH, "HCenter VCenter", font: SanjinLook.SlabSmall, ink: SanjinLook.Brass));
+                y += DivH;
             }
-            var rowSb = new StringBuilder();
-            rowSb.Append(Txt($"SRSum{r}", 0.008, 0.12, 0.048, 0.76, "HCenter VCenter"));
-            rowSb.Append(Btn($"BtnSHorn{r}", 0.060, 0.14, 0.056, 0.72));
-            rowSb.Append(Img($"SRIcon{r}", 0.122, 0.18, 0.032, 0.48));
-            rowSb.Append(Txt($"SRLab{r}", 0.118, 0.68, 0.042, 0.26, "HCenter VCenter"));
-
-            double cardW = 0.056, cardStep = 0.078, startX = 0.172;
+            var row = new StringBuilder();
+            row.Append(Img($"SRowBg{r}", 0, 0, 1, 1));
+            row.Append(Img($"SRRing{r}", 0.008, (1 - toteH) / 2, toteW, toteH));
+            row.Append(Txt($"SRSum{r}", 0.008, (1 - toteH) / 2, toteW, toteH, "HCenter VCenter", font: SanjinLook.Slab, ink: SanjinLook.Cream));
+            row.Append(Btn($"BtnSHorn{r}", 0.060, 0.22, 0.044, 0.56, font: null));
+            row.Append(Img($"SRIcon{r}", 0.118, 0.16, iconW, iconH));
+            row.Append(Txt($"SRLab{r}", 0.100, 0.60, 0.056, 0.24, "HCenter VCenter", ink: SanjinLook.Muted));
             for (int c = 0; c < MaxRowSlots; c++)
             {
                 double cx = startX + c * cardStep;
-                rowSb.Append(Img($"SC{r}_{c}", cx, 0.05, cardW, 0.90));
-                rowSb.Append(Txt($"SS{r}_{c}", cx + 0.002, 0.05, 0.022, 0.28, "HCenter VCenter"));
-                if (r >= 3) rowSb.Append(Invisible($"BtnSC{r}_{c}", cx, 0.05, cardW, 0.90));
+                row.Append(Img($"SC{r}_{c}", cx, 0.05, cardW, cardH));
+                row.Append(Txt($"SS{r}_{c}", cx + cardW * 0.03, 0.05, cardW * 0.40, cardH * 0.31, "HCenter VCenter", font: SanjinLook.SlabSmall, ink: SanjinLook.Cream));
+                if (r >= 3) row.Append(Invisible($"BtnSC{r}_{c}", cx, 0.05, cardW, cardH));
             }
-            sb.Append(Box("Widget", "Kenshi_GenericTextBox", $"SRow{r}", bx, y, bw, rowH, rowSb.ToString()));
-            y += rowH + gap;
+            field.Append(Box("Widget", "PanelEmpty", $"SRow{r}", 0.008, y, 0.984, RowH, row.ToString()));
+            y += RowH + RowGap;
         }
+        // the field has no plate of its own: each line is one (well_row*), so a weathered line can let the weather pass show through
+        sb.Append(Box("Widget", "PanelEmpty", "SField", FieldX, FieldY, FieldW, FieldH, field.ToString()));
 
         // Bottom hand tray (x: 0.193..0.992, y: 0.794..0.988)
         var handSb = new StringBuilder();
@@ -169,87 +210,107 @@ public static class SanjinWindow
         {
             double hx = hx0 + i * hStep;
             handSb.Append(Img($"SH{i}", hx, 0.06, hw, 0.88));
-            handSb.Append(Txt($"SHS{i}", hx + 0.002, 0.06, 0.024, 0.26, "HCenter VCenter"));
+            handSb.Append(Txt($"SHS{i}", hx + 0.002, 0.06, 0.024, 0.26, "HCenter VCenter", font: SanjinLook.SlabSmall, ink: SanjinLook.Cream));
             handSb.Append(Invisible($"BtnSH{i}", hx, 0.06, hw, 0.88));
         }
-        // Discard & Deck piles on the far right of hand tray
         handSb.Append(Img("SDisc", 0.835, 0.06, 0.066, 0.74));
-        handSb.Append(Txt("SDiscN", 0.825, 0.81, 0.086, 0.16, "HCenter VCenter"));
+        handSb.Append(Txt("SDiscN", 0.825, 0.81, 0.086, 0.16, "HCenter VCenter", ink: SanjinLook.Muted));
         handSb.Append(Img("SDeck", 0.914, 0.06, 0.066, 0.74));
-        handSb.Append(Txt("SDeckN", 0.904, 0.81, 0.086, 0.16, "HCenter VCenter"));
-        sb.Append(Box("Widget", "Kenshi_GenericTextBox", "SHandTray", bx, 0.794, bw, 0.194, handSb.ToString()));
+        handSb.Append(Txt("SDeckN", 0.904, 0.81, 0.086, 0.16, "HCenter VCenter", ink: SanjinLook.Main));
+        sb.Append(Plate("SHandTray", "plate_hand", FieldX, 0.794, FieldW, 0.194, handSb.ToString()));
 
-        // Option B: Floating card preview plaque above the hand (x: 0.35..0.72, y: 0.45..0.77)
-        sb.Append(Box("Widget", "Kenshi_FloatingPanelSkin", "SPrev", 0.35, 0.45, 0.37, 0.32,
+        // Floating card preview above the hand: a plate with the card, its name in the slab type, its rule in the serif, PLAY on paper
+        sb.Append(Plate("SPrev", "plate_prev", 0.35, 0.45, 0.37, 0.32,
             Img("SPrevArt", 0.03, 0.07, 0.34, 0.86)
-            + Txt("SPrevName", 0.40, 0.07, 0.56, 0.14)
-            + Txt("SPrevMeta", 0.40, 0.21, 0.56, 0.10)
-            + Txt("SPrevDesc", 0.40, 0.33, 0.56, 0.34, "Left Top", wrap: true)
-            + Btn("BtnSPlay", 0.40, 0.72, 0.24, 0.20)
-            + Btn("BtnSPlayAlt", 0.65, 0.72, 0.21, 0.20)
-            + Btn("BtnSCancel", 0.87, 0.72, 0.10, 0.20)));
+            + Txt("SPrevName", 0.40, 0.06, 0.57, 0.15, font: SanjinLook.SlabLarge, ink: SanjinLook.Brass)
+            + Txt("SPrevMeta", 0.40, 0.21, 0.57, 0.09, ink: SanjinLook.Muted)
+            + Txt("SPrevDesc", 0.40, 0.33, 0.57, 0.36, "Left Top", wrap: true, font: SanjinLook.Serif, ink: SanjinLook.Cream)
+            + PaperBtn("BtnSPlay", 0.40, 0.73, 0.24, 0.18)
+            + Btn("BtnSPlayAlt", 0.65, 0.73, 0.21, 0.18)
+            + Btn("BtnSCancel", 0.87, 0.73, 0.10, 0.18)));
 
-        // Pre-match Deck & Stake setup panel (centered over battlefield)
-        sb.Append(Box("Widget", "Kenshi_FloatingPanelSkin", "SSetup", 0.26, 0.12, 0.60, 0.68,
-            Txt("SSetupHd", 0.04, 0.03, 0.92, 0.08, "HCenter VCenter")
-            + Txt("SSetupPurse", 0.04, 0.10, 0.92, 0.06, "HCenter VCenter")
-            + Btn("BtnSPFac", 0.06, 0.18, 0.88, 0.10)
-            + Btn("BtnSLeadPick", 0.06, 0.30, 0.88, 0.10)
-            + Btn("BtnSEFac", 0.06, 0.42, 0.88, 0.10)
-            + Btn("BtnSStake", 0.06, 0.54, 0.88, 0.10)
-            + Txt("SSetupPassive", 0.06, 0.65, 0.88, 0.09, "HCenter Top", wrap: true)
-            + Btn("BtnSStart", 0.06, 0.76, 0.49, 0.12)
+        // Pre-match deck and stake set-up
+        sb.Append(Plate("SSetup", "plate_setup", 0.26, 0.12, 0.60, 0.68,
+            Txt("SSetupHd", 0.04, 0.03, 0.92, 0.08, "HCenter VCenter", font: SanjinLook.SlabLarge, ink: SanjinLook.Brass)
+            + Txt("SSetupPurse", 0.04, 0.10, 0.92, 0.06, "HCenter VCenter", ink: SanjinLook.Muted)
+            + Btn("BtnSPFac", 0.06, 0.18, 0.88, 0.10, font: SanjinLook.Slab)
+            + Btn("BtnSLeadPick", 0.06, 0.30, 0.88, 0.10, font: SanjinLook.Slab)
+            + Btn("BtnSEFac", 0.06, 0.42, 0.88, 0.10, font: SanjinLook.Slab)
+            + Btn("BtnSStake", 0.06, 0.54, 0.88, 0.10, font: SanjinLook.Slab)
+            + Txt("SSetupPassive", 0.06, 0.65, 0.88, 0.09, "HCenter Top", wrap: true, font: SanjinLook.Serif, ink: SanjinLook.Cream)
+            + PaperBtn("BtnSStart", 0.06, 0.76, 0.49, 0.12)
             + Btn("BtnSPouchOpen", 0.58, 0.76, 0.36, 0.12)
-            + Txt("SSetupDeckMode", 0.06, 0.90, 0.88, 0.07, "HCenter VCenter")));
+            + Txt("SSetupDeckMode", 0.06, 0.90, 0.88, 0.07, "HCenter VCenter", ink: SanjinLook.Muted)));
 
-        // Medic discard picker overlay (choose which non-hero unit to revive)
+        // Medic picker: the discard pile's units in wells
         var medSb = new StringBuilder();
-        medSb.Append(Txt("SMedHd", 0.04, 0.04, 0.78, 0.10, "Left VCenter"));
+        medSb.Append(Txt("SMedHd", 0.04, 0.04, 0.78, 0.10, "Left VCenter", font: SanjinLook.Slab, ink: SanjinLook.Brass));
         medSb.Append(Btn("BtnSMedCancel", 0.84, 0.04, 0.12, 0.10));
         for (int i = 0; i < MedicMaxSlots; i++)
         {
             double x = 0.03 + i * 0.158;
-            medSb.Append(Box("Widget", "Kenshi_GenericTextBox", $"SMedBox{i}", x, 0.18, 0.148, 0.76,
-                Img($"SMedArt{i}", 0.12, 0.04, 0.76, 0.62)
-                + Txt($"SMedName{i}", 0.04, 0.68, 0.92, 0.14, "HCenter VCenter")
+            medSb.Append(Box("Widget", "PanelEmpty", $"SMedBox{i}", x, 0.18, 0.148, 0.76,
+                Pic($"SMedBg{i}", Ui + "well_card", 0, 0, 1, 1)
+                + Img($"SMedArt{i}", 0.12, 0.04, 0.76, 0.62)
+                + Txt($"SMedName{i}", 0.04, 0.68, 0.92, 0.14, "HCenter VCenter", ink: SanjinLook.Cream)
                 + Btn($"BtnSMed{i}", 0.08, 0.83, 0.84, 0.13)));
         }
-        sb.Append(Box("Widget", "Kenshi_FloatingPanelSkin", "SMedic", 0.16, 0.24, 0.68, 0.48, medSb.ToString()));
+        sb.Append(Plate("SMedic", "plate_medic", 0.16, 0.24, 0.68, 0.48, medSb.ToString()));
 
-        // Round End / Match Over / Mulligan / Rules overlay banner
-        sb.Append(Box("Widget", "Kenshi_FloatingPanelSkin", "SOverlay", 0.30, 0.24, 0.52, 0.38,
-            Txt("SOverHd", 0.05, 0.08, 0.90, 0.18, "HCenter VCenter")
-            + Txt("SOverTx", 0.06, 0.28, 0.88, 0.42, "HCenter Top", wrap: true)
-            + Btn("BtnSOverA", 0.12, 0.75, 0.36, 0.18)
-            + Btn("BtnSOverB", 0.52, 0.75, 0.36, 0.18)));
+        // Round end / match over / rules
+        sb.Append(Plate("SOverlay", "plate_overlay", 0.30, 0.24, 0.52, 0.38,
+            Txt("SOverHd", 0.05, 0.06, 0.90, 0.18, "HCenter VCenter", font: SanjinLook.SlabLarge, ink: SanjinLook.Brass)
+            + Txt("SOverTx", 0.06, 0.27, 0.88, 0.44, "HCenter Top", wrap: true, font: SanjinLook.Serif, ink: SanjinLook.Cream)
+            + PaperBtn("BtnSOverA", 0.12, 0.76, 0.36, 0.17)
+            + Btn("BtnSOverB", 0.52, 0.76, 0.36, 0.17)));
 
-        // Card Pouch overlay (x/59 collectible card container & deck builder)
+        // Card Pouch (collection and deck builder)
         var pouchSb = new StringBuilder();
-        pouchSb.Append(Txt("SPouchHd", 0.02, 0.02, 0.48, 0.06, "Left VCenter"));
-        pouchSb.Append(Txt("SPouchNote", 0.02, 0.08, 0.96, 0.045, "Left VCenter"));
+        pouchSb.Append(Txt("SPouchHd", 0.02, 0.02, 0.48, 0.06, "Left VCenter", font: SanjinLook.SlabLarge, ink: SanjinLook.Brass));
+        pouchSb.Append(Txt("SPouchNote", 0.02, 0.08, 0.96, 0.045, "Left VCenter", font: SanjinLook.Serif, ink: SanjinLook.Cream));
         pouchSb.Append(Btn("BtnPFilter", 0.52, 0.02, 0.18, 0.055));
-        pouchSb.Append(Btn("BtnPBuy", 0.71, 0.02, 0.17, 0.055));
+        pouchSb.Append(Btn("BtnPBuy", 0.71, 0.02, 0.17, 0.055, ink: SanjinLook.Brass));
         pouchSb.Append(Btn("BtnPClose", 0.89, 0.02, 0.09, 0.055));
         for (int i = 0; i < PouchPerPage; i++)
         {
             int col = i % 5, row = i / 5;
             double x = 0.025 + col * 0.193, cy = 0.14 + row * 0.39;
-            pouchSb.Append(Box("Widget", "Kenshi_GenericTextBox", $"SPBox{i}", x, cy, 0.180, 0.37,
-                Img($"SPArt{i}", 0.16, 0.03, 0.68, 0.68)
-                + Txt($"SPName{i}", 0.04, 0.72, 0.92, 0.12, "HCenter VCenter")
+            pouchSb.Append(Box("Widget", "PanelEmpty", $"SPBox{i}", x, cy, 0.180, 0.37,
+                Pic($"SPBg{i}", Ui + "well_pouch", 0, 0, 1, 1)
+                + Img($"SPArt{i}", 0.16, 0.03, 0.68, 0.68)
+                + Txt($"SPName{i}", 0.04, 0.72, 0.92, 0.12, "HCenter VCenter", font: SanjinLook.SlabSmall, ink: SanjinLook.Cream)
                 + Btn($"BtnPSlot{i}", 0.08, 0.85, 0.84, 0.12)));
         }
         pouchSb.Append(Btn("BtnPPrev", 0.30, 0.925, 0.14, 0.055));
-        pouchSb.Append(Txt("SPPage", 0.45, 0.925, 0.10, 0.055, "HCenter VCenter"));
+        pouchSb.Append(Txt("SPPage", 0.45, 0.925, 0.10, 0.055, "HCenter VCenter", font: SanjinLook.Slab, ink: SanjinLook.Main));
         pouchSb.Append(Btn("BtnPNext", 0.56, 0.925, 0.14, 0.055));
-        sb.Append(Box("Widget", "Kenshi_FloatingPanelSkin", "SPouch", 0.06, 0.065, 0.88, 0.87, pouchSb.ToString()));
+        sb.Append(Plate("SPouch", "plate_pouch", 0.06, 0.065, 0.88, 0.87, pouchSb.ToString()));
 
-        return "<MyGUI type=\"Layout\"><Widget type=\"Widget\" skin=\"Kenshi_FloatingPanelSkin\" position_real=\"0.057 0.044 0.886 0.912\" layer=\"Window\" name=\"Root\">"
+        // No window frame: Meitou's windows are plates floating over the world
+        return "<MyGUI type=\"Layout\"><Widget type=\"Widget\" skin=\"PanelEmpty\" position_real=\"0.057 0.044 0.886 0.912\" layer=\"Window\" name=\"Root\">"
             + sb + "</Widget></MyGUI>";
     }
 
+    /// <summary>After Bind: a hidden plate takes its shadow along; a paper button's label shows its button's text and hides with it; the
+    /// fonts (the first frame) and the leader portraits' wells.</summary>
+    static void Finish(UiBindings b)
+    {
+        foreach (var p in Plated)
+            if (b.Hidden.Contains(p)) b.Hidden.Add(p + "Sh");
+        foreach (var p in Papers)
+        {
+            if (b.Hidden.Contains(p)) { b.Hidden.Add(p + "Pp"); b.Hidden.Add(p + "Lb"); continue; }
+            b.Text[p + "Lb"] = b.Text.TryGetValue(p, out var t) ? t : "";
+        }
+        foreach (var p in new[] { "E", "P" })
+            if (b.Hidden.Contains($"S{p}Leader")) { b.Hidden.Add($"S{p}LeadWell"); b.Hidden.Add($"S{p}Ring"); b.Hidden.Add($"S{p}Life0"); b.Hidden.Add($"S{p}Life1"); }
+    }
+
+    static void Ink(UiBindings b, string widget, string colour) => PzaWindow.Props(b, widget, ("TextColour", colour));
+
     public static void EachFrame()
     {
+        if (SanjinLook.Ensure(s_ctx.Folder, Loc.Language?.Code) is { } note) Log.Line(note);
         var pub = CrawlSystem.Pub;
         if (pub.World != s_world)
         {
@@ -426,22 +487,90 @@ public static class SanjinWindow
         _ => c.IsHero ? "Hero: immune to weather, horns, scorch, and decoy." : "Standard unit.",
     };
 
-    static string LivesText(int lives) => lives switch { 2 => "● ●", 1 => "● ○", _ => "○ ○" };
+    static string LivesText(int lives) => lives.ToString(CultureInfo.InvariantCulture) + " of 2";
+
+    static void Lives(UiBindings b, string p, int lives)
+    {
+        Image(b, $"S{p}Life0", Ui + (lives >= 1 ? "gem_on" : "gem_off"));
+        Image(b, $"S{p}Life1", Ui + (lives >= 2 ? "gem_on" : "gem_off"));
+    }
 
     static void Bind(UiBindings b)
+    {
+        BindBoard(b);
+        Finish(b);
+        PublishWeather();
+    }
+
+    // ---- the weather pass (SanjinWeatherLink): each line's rectangle, its weather and since when; Clear Skies' sweep
+    static readonly float[] s_weatherState = new float[SanjinWeatherLink.Length];
+    static readonly double[] s_weatherSince = [-99, -99, -99];
+    static readonly bool[] s_weatherWas = new bool[3];
+    static double s_clearAt = -99;
+
+    static UiRect? Last(string name) =>
+        Window.Host?.LastFrame.FirstOrDefault(f => f.Id == Id)?.Controls.FirstOrDefault(c => c.Name == name)?.Bounds;
+
+    /// <summary>Test row (Sanjin builds only): all three weathers on, or Clear Skies when any is on. Changes the match's scores.</summary>
+    public static string DebugWeather()
+    {
+        if (s_match.Phase == SanjinPhase.Idle) return "no match on the table";
+        bool any = s_match.Weather.Any(w => w);
+        for (int i = 0; i < s_match.Weather.Length; i++) s_match.Weather[i] = !any;
+        SyncMatch();
+        return any ? "clear skies" : "weather on every line";
+    }
+
+    static void PublishWeather()
+    {
+        if (!SanjinWeatherLink.Running) return;
+        double now = SanjinWeatherLink.Now;
+        bool any = false, wasAny = false;
+        for (int w = 0; w < 3; w++)
+        {
+            bool on = s_match.Phase != SanjinPhase.Idle && s_match.Weather[w];
+            wasAny |= s_weatherWas[w];
+            if (on && !s_weatherWas[w]) s_weatherSince[w] = now;
+            s_weatherWas[w] = on;
+            any |= on;
+        }
+        if (wasAny && !any && s_match.Phase != SanjinPhase.Idle) s_clearAt = now;
+        if (s_showPouch || s_showRules || Last("SField") is not { } field) { SanjinWeatherLink.Hide(); return; }
+
+        var v = s_weatherState;
+        Array.Clear(v);
+        // lines 0..5 = enemy Siege, Ranged, Melee, player Melee, Ranged, Siege (BindBoard's rowMap); weather index = SanjinRow
+        int[] weatherOf = [2, 1, 0, 0, 1, 2];
+        for (int r = 0; r < 6; r++)
+        {
+            int w = weatherOf[r];
+            if (!s_weatherWas[w] || Last($"SRow{r}") is not { } at) continue;
+            v[SanjinWeatherLink.SRows + r * 4] = at.X; v[SanjinWeatherLink.SRows + r * 4 + 1] = at.Y;
+            v[SanjinWeatherLink.SRows + r * 4 + 2] = at.Width; v[SanjinWeatherLink.SRows + r * 4 + 3] = at.Height;
+            v[SanjinWeatherLink.SKind + r] = w == 0 ? 1 : w == 1 ? 2 : 3;   // Sandblaster, Dust Storm, Acid Rain
+            v[SanjinWeatherLink.SAge + r] = (float)Math.Min(99, now - s_weatherSince[w]);
+        }
+        v[SanjinWeatherLink.SClear] = (float)Math.Min(99, now - s_clearAt);
+        v[SanjinWeatherLink.SField] = field.X; v[SanjinWeatherLink.SField + 1] = field.Y;
+        v[SanjinWeatherLink.SField + 2] = field.Width; v[SanjinWeatherLink.SField + 3] = field.Height;
+        SanjinWeatherLink.Publish(v);
+    }
+
+    static void BindBoard(UiBindings b)
     {
         var pub = CrawlSystem.Pub;
         long purse = s_purse.Shown(pub.Money, pub.Applied);
         PzaWindow.Enable(b, "BtnSPouch", "BtnSRules", "BtnSClose");
         string status = s_match.Phase == SanjinPhase.Idle
-            ? $"SANJIN  •  THREE BATTLE LINES  •  PURSE: c.{purse:N0}"
-            : $"SANJIN  •  ROUND {s_match.Round}  •  STAKE: c.{s_match.Stake:N0}  •  PURSE: c.{purse:N0}  •  {s_match.LastLog}";
+            ? $"Three battle lines · Purse c.{purse:N0}"
+            : $"Round {s_match.Round} · Stake c.{s_match.Stake:N0} · Purse c.{purse:N0} · {s_match.LastLog}";
+        b.Text["STitleA"] = "SANJIN";
         b.Text["STitle"] = status;
         b.Text["BtnSPouch"] = s_showPouch ? "BACK" : $"POUCH ({s_pouch.UniqueCollected}/{s_pouch.TotalCollectible})";
         b.Text["BtnSRules"] = s_showRules ? "BACK" : "HOW TO PLAY";
         b.Text["SDivider"] = s_pickingHorn ? "PICK A PLAYER ROW FOR WAR HORN"
             : s_pickingDecoy ? "CLICK A NON-HERO UNIT ON YOUR SIDE TO DECOY"
-            : "SANJIN  •  THREE BATTLE LINES";
+            : "SANJIN · THREE BATTLE LINES";
 
         bool idle = s_match.Phase == SanjinPhase.Idle;
         if (idle || s_showPouch) b.Hidden.Add("SPrev");
@@ -478,33 +607,43 @@ public static class SanjinWindow
             b.Text["SEFac"] = FactionLabel(s_match.Enemy.Faction);
             b.Text["SEMeta"] = s_match.Enemy.Passed ? "PASSED" : s_match.Turn == 1 ? "THINKING..." : "WAITING";
             Image(b, "SELeader", CardArtPath(eLeader));
-            b.Text["SETotal"] = s_match.TotalStrength(1).ToString(CultureInfo.InvariantCulture);
-            b.Text["SELives"] = LivesText(s_match.Enemy.Lives);
-            b.Text["SECounts"] = $"HAND: {s_match.Enemy.Hand.Count}   DECK: {s_match.Enemy.Deck.Count}";
+            int eTot = s_match.TotalStrength(1), pTot = s_match.TotalStrength(0);
+            Ink(b, "SEFac", SanjinLook.FactionInk(s_match.Enemy.Faction));
+            Ink(b, "SPFac", SanjinLook.FactionInk(s_match.Player.Faction));
+            b.Text["SETotal"] = eTot.ToString(CultureInfo.InvariantCulture);
+            Image(b, "SERing", Ui + (eTot > pTot ? "tote_lead" : "tote"));
+            Ink(b, "SETotal", eTot > pTot ? SanjinLook.Brass : SanjinLook.Cream);
+            Lives(b, "E", s_match.Enemy.Lives);
+            b.Text["SECounts"] = $"Hand {s_match.Enemy.Hand.Count} · Deck {s_match.Enemy.Deck.Count}";
 
             b.Text["SWeatherHd"] = "WEATHER";
             var wLines = new List<string>();
-            if (s_match.Weather[0]) wLines.Add("SANDBLASTER (Melee=1)");
-            if (s_match.Weather[1]) wLines.Add("DUST STORM (Ranged=1)");
-            if (s_match.Weather[2]) wLines.Add("ACID RAIN (Siege=1)");
+            if (s_match.Weather[0]) wLines.Add("Sandblaster: Melee is 1");
+            if (s_match.Weather[1]) wLines.Add("Dust Storm: Ranged is 1");
+            if (s_match.Weather[2]) wLines.Add("Acid Rain: Siege is 1");
             b.Text["SWeatherTx"] = wLines.Count == 0 ? "Clear Skies" : string.Join("\n", wLines);
+            Image(b, "SWeatherBg", Ui + (wLines.Count == 0 ? "well_weather_clear" : "well_weather"));
 
             b.Text["SPFac"] = FactionLabel(s_match.Player.Faction);
             b.Text["SPTurn"] = s_match.Phase == SanjinPhase.Mulligan ? $"MULLIGAN ({s_match.MulligansLeft} LEFT)"
                 : s_match.Player.Passed ? "PASSED"
                 : s_match.Turn == 0 ? "YOUR TURN" : "OPPONENT TURN";
             Image(b, "SPLeader", CardArtPath(pLeader));
-            b.Text["SPTotal"] = s_match.TotalStrength(0).ToString(CultureInfo.InvariantCulture);
-            b.Text["SPLives"] = LivesText(s_match.Player.Lives);
-            b.Text["SPCounts"] = $"HAND: {s_match.Player.Hand.Count}   DECK: {s_match.Player.Deck.Count}";
+            b.Text["SPTotal"] = pTot.ToString(CultureInfo.InvariantCulture);
+            Image(b, "SPRing", Ui + (pTot >= eTot && pTot > 0 ? "tote_lead" : "tote"));
+            Ink(b, "SPTotal", pTot >= eTot && pTot > 0 ? SanjinLook.Brass : SanjinLook.Cream);
+            Ink(b, "SPTurn", s_match.Turn == 0 && !s_match.Player.Passed ? SanjinLook.Brass : SanjinLook.Muted);
+            Lives(b, "P", s_match.Player.Lives);
+            b.Text["SPCounts"] = $"Hand {s_match.Player.Hand.Count} · Deck {s_match.Player.Deck.Count}";
 
-            b.Text["BtnSLeader"] = s_match.Player.LeaderUsed ? "LEADER USED" : $"LEADER: {pLeader.Name.ToUpperInvariant()}";
+            b.Text["BtnSLeader"] = s_match.Player.LeaderUsed ? "LEADER USED" : "LEADER: " + LeaderPowerText(pLeader.Power).ToUpperInvariant();
             b.Text["BtnSPass"] = s_match.Phase == SanjinPhase.Mulligan ? "START MATCH" : "PASS ROUND";
         }
         else
         {
-            foreach (var k in new[] { "SEFac", "SEMeta", "SETotal", "SELives", "SECounts", "SWeatherHd", "SWeatherTx", "SPFac", "SPTurn", "SPTotal", "SPLives", "SPCounts" })
+            foreach (var k in new[] { "SEFac", "SEMeta", "SETotal", "SECounts", "SWeatherHd", "SWeatherTx", "SPFac", "SPTurn", "SPTotal", "SPCounts" })
                 b.Text[k] = "";
+            b.Hidden.Add("SWeatherBox");
             b.Hidden.Add("BtnSLeader");
             b.Hidden.Add("BtnSPass");
             b.Hidden.Add("SELeader");
@@ -530,6 +669,8 @@ public static class SanjinWindow
             if (idle)
             {
                 b.Text[$"SRSum{r}"] = "0";
+                Image(b, $"SRowBg{r}", Ui + "well_row");
+                Image(b, $"SRRing{r}", Ui + "tote");
                 b.Text[$"BtnSHorn{r}"] = "HORN";
                 for (int c = 0; c < MaxRowSlots; c++)
                 {
@@ -542,7 +683,13 @@ public static class SanjinWindow
 
             b.Text[$"SRSum{r}"] = s_match.RowStrength(side, row).ToString(CultureInfo.InvariantCulture);
             bool horned = s_match.Sides[side].Horn[(int)row];
-            b.Text[$"BtnSHorn{r}"] = horned ? "HORN x2" : (s_pickingHorn && side == 0 ? ">> HORN <<" : "HORN");
+            bool weathered = s_match.Weather[(int)row];
+            Image(b, $"SRowBg{r}", Ui + (weathered ? (SanjinWeatherLink.Running ? "well_row_weather_fx" : "well_row_weather") : horned ? "well_row_horn" : "well_row"));
+            Image(b, $"SRRing{r}", Ui + (weathered ? "tote_bad" : horned ? "tote_good" : "tote"));
+            Ink(b, $"SRSum{r}", weathered ? SanjinLook.Bad : horned ? SanjinLook.Good : SanjinLook.Cream);
+            b.Text[$"BtnSHorn{r}"] = horned ? "x2" : (s_pickingHorn && side == 0 ? "HERE" : "HORN");
+            if (horned) Ink(b, $"BtnSHorn{r}", SanjinLook.Good);
+            else if (s_pickingHorn && side == 0) Ink(b, $"BtnSHorn{r}", SanjinLook.Brass);
             if (r >= 3) PzaWindow.Enable(b, $"BtnSHorn{r}");
 
             var list = s_match.Sides[side].Rows[(int)row];
