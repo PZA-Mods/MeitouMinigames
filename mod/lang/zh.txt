@@ -3,6 +3,7 @@
 # text where it has them. Overcharge and Looter's Rights stay in English (they are on the art); the card names and calls are the vanilla dealer's own; the cmd.* admin help stays in English.
 
 menu.play = 玩开币爬爬乐
+menu.wrestle = 掰手腕
 menu.sanjin = 玩三阵 (Sanjin)
 menu.overcharge = 玩 Overcharge
 menu.raid = 玩 Looter's Rights

@@ -12,6 +12,7 @@ public static class Strings
     public static readonly (string Key, string En)[] Table =
     [
         ("menu.play", "Play Cat Crawlers"),
+        ("menu.wrestle", "Arm wrestle"),
         ("menu.sanjin", "Play Sanjin"),
         ("stake.ans.buy", "Buy a stake in the casino: c.{1} (a cut of c.{2} every day)."),
         ("stake.ans.short", "A stake in the casino costs c.{1} (a cut of c.{2} every day). You can't afford it yet."),

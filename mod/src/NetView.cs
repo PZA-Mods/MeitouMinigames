@@ -18,15 +18,29 @@ public static class NetView
 {
     static PropertyInfo? s_snapshot;
     static Type? s_sessionType;
+    static object? s_lastSession;
+    static int s_lastWorld = int.MinValue;
     static int s_faction = -1;
     static long s_factionTick = long.MinValue;
+
+    static void ResetForSession(object? session)
+    {
+        if (ReferenceEquals(session, s_lastSession)) return;
+        s_lastSession = session;
+        s_lastWorld = int.MinValue;
+        s_faction = -1;
+        s_factionTick = long.MinValue;
+        s_last = null;
+    }
 
     /// <summary>The server's snapshot this game shows (the joined session's CurrentSnapshot), or null.</summary>
     public static WorldSnapshot? Snapshot()
     {
         try
         {
-            if (Multiplayer.RawSession() is not { } session) return null;
+            var session = Multiplayer.RawSession();
+            ResetForSession(session);
+            if (session is null) return null;
             var type = session.GetType();
             if (type != s_sessionType) { s_sessionType = type; s_snapshot = type.GetProperty("CurrentSnapshot"); }
             return s_snapshot?.GetValue(session) as WorldSnapshot;
@@ -71,6 +85,13 @@ public static class NetView
     {
         if (Snapshot() is not { } snap) return s_last = null;
         if (Tables(snap) is not { } view) return s_last;
+        if (view.World != s_lastWorld)
+        {
+            s_lastWorld = view.World;
+            s_faction = -1;
+            s_factionTick = long.MinValue;
+            s_last = null;
+        }
         int faction = MyFaction(snap);
         if (faction < 0) return s_last;
         foreach (var s in view.Seats) if (s.Faction == faction) return s_last = s.Pub;

@@ -3,6 +3,7 @@
 # Russian text where it has them. Overcharge and Looter's Rights stay in English (they are on the art); the card names and calls are the vanilla dealer's own; the cmd.* admin help stays in English.
 
 menu.play = Сыграть в Катунских ползунов
+menu.wrestle = Бороться на руках
 menu.sanjin = Сыграть в Sanjin
 menu.overcharge = Сыграть в Overcharge
 menu.raid = Сыграть в Looter's Rights
