@@ -102,19 +102,21 @@ public static class Multiplayer
     /// without the networked mod API (the net shim did not register: Seats.Net is false).</summary>
     public static bool NoTable(World? world) => !Seats.Net && (ServerWorld(world) || Joined());
 
-    /// <summary>The log line once per joined game (call it when the tables are asked for while joined).</summary>
+    /// <summary>Whether the joined-game off notice should be logged (joined game without the net shim; pure for checks).</summary>
+    public static bool ShouldNoteOff(bool joined, bool netOn) => joined && !netOn;
+
+    /// <summary>The log line once per joined game without the net shim (call it when the tables are asked for while joined).</summary>
     public static void Note()
     {
-        if (s_noted) return;
+        if (Seats.Net || s_noted) return;
         s_noted = true;
         Log.Line(NoteLine);
     }
 
-    /// <summary>Once a frame: a joined game noted once at its start; the note is armed again once a WorldSession is back.</summary>
+    /// <summary>Once a frame: a joined game without the net shim is noted once at its start; the note is armed again once a WorldSession is back.</summary>
     public static void Frame()
     {
-        bool joined = Joined();
-        if (joined) Note();
+        if (ShouldNoteOff(Joined(), Seats.Net)) Note();
         else s_noted = false;
     }
 }
