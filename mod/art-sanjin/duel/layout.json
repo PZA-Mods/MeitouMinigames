@@ -1,0 +1,396 @@
+{
+ "card": [
+  420,
+  588
+ ],
+ "art": [
+  24,
+  24,
+  372,
+  496
+ ],
+ "nut": {
+  "sprite": [
+   6,
+   6,
+   82,
+   82
+  ],
+  "centre": [
+   46,
+   46
+  ],
+  "numberBox": 40,
+  "font": "Exo 2 Bold",
+  "size": 32,
+  "colour": "F0E6CE",
+  "heroColour": "FAD682"
+ },
+ "tags": {
+  "sprite": [
+   50,
+   50
+  ],
+  "firstCentre": [
+   46,
+   94
+  ],
+  "step": 44
+ },
+ "cards": [
+  {
+   "fac": "beast",
+   "file": "beakthing",
+   "name": "Beak Thing",
+   "kind": "unit"
+  },
+  {
+   "fac": "beast",
+   "file": "bonedog",
+   "name": "Bonedog",
+   "kind": "unit"
+  },
+  {
+   "fac": "beast",
+   "file": "cannibalchief",
+   "name": "Cannibal Chief",
+   "kind": "leader"
+  },
+  {
+   "fac": "beast",
+   "file": "cannibalgrandwizard",
+   "name": "Cannibal Grand Wizard",
+   "kind": "unit"
+  },
+  {
+   "fac": "beast",
+   "file": "cannibalhunter",
+   "name": "Cannibal Hunter",
+   "kind": "unit"
+  },
+  {
+   "fac": "beast",
+   "file": "crab",
+   "name": "Crab Raider",
+   "kind": "unit"
+  },
+  {
+   "fac": "beast",
+   "file": "fogman",
+   "name": "Fogman",
+   "kind": "unit"
+  },
+  {
+   "fac": "beast",
+   "file": "fogprince",
+   "name": "Fog Prince",
+   "kind": "leader"
+  },
+  {
+   "fac": "beast",
+   "file": "gorillo",
+   "name": "Gorillo",
+   "kind": "unit"
+  },
+  {
+   "fac": "beast",
+   "file": "kinggorillo",
+   "name": "King Gorillo",
+   "kind": "leader"
+  },
+  {
+   "fac": "beast",
+   "file": "leviathan",
+   "name": "Leviathan",
+   "kind": "hero"
+  },
+  {
+   "fac": "beast",
+   "file": "megacrab",
+   "name": "Megacrab",
+   "kind": "hero"
+  },
+  {
+   "fac": "flot",
+   "file": "antislaver",
+   "name": "Anti-Slaver",
+   "kind": "unit"
+  },
+  {
+   "fac": "flot",
+   "file": "antislaverjonin",
+   "name": "Anti-Slaver Jonin",
+   "kind": "unit"
+  },
+  {
+   "fac": "flot",
+   "file": "antislaverunarmed",
+   "name": "Anti-Slaver Recruit",
+   "kind": "unit"
+  },
+  {
+   "fac": "flot",
+   "file": "flotsamninja",
+   "name": "Flotsam Ninja",
+   "kind": "unit"
+  },
+  {
+   "fac": "flot",
+   "file": "moll",
+   "name": "Moll",
+   "kind": "leader"
+  },
+  {
+   "fac": "flot",
+   "file": "tinfist",
+   "name": "Tinfist",
+   "kind": "leader"
+  },
+  {
+   "fac": "holy",
+   "file": "highinquisitorseta",
+   "name": "High Inquisitor Seta",
+   "kind": "leader"
+  },
+  {
+   "fac": "holy",
+   "file": "highinquisitorvaltena",
+   "name": "High Inquisitor Valtena",
+   "kind": "leader"
+  },
+  {
+   "fac": "holy",
+   "file": "highpaladin",
+   "name": "High Paladin",
+   "kind": "hero"
+  },
+  {
+   "fac": "holy",
+   "file": "holylordphoenix",
+   "name": "Holy Lord Phoenix",
+   "kind": "leader"
+  },
+  {
+   "fac": "holy",
+   "file": "holysentinel",
+   "name": "Holy Sentinel",
+   "kind": "unit"
+  },
+  {
+   "fac": "holy",
+   "file": "inquisitor",
+   "name": "Inquisitor",
+   "kind": "unit"
+  },
+  {
+   "fac": "holy",
+   "file": "paladin",
+   "name": "Paladin",
+   "kind": "unit"
+  },
+  {
+   "fac": "holy",
+   "file": "paladinguardian",
+   "name": "Paladin Guardian",
+   "kind": "unit"
+  },
+  {
+   "fac": "holy",
+   "file": "strayedpaladin",
+   "name": "Strayed Paladin",
+   "kind": "unit"
+  },
+  {
+   "fac": "neutral",
+   "file": "beep",
+   "name": "Beep",
+   "kind": "hero"
+  },
+  {
+   "fac": "neutral",
+   "file": "burn",
+   "name": "Burn",
+   "kind": "hero"
+  },
+  {
+   "fac": "neutral",
+   "file": "dustbanditboss",
+   "name": "Dust Boss",
+   "kind": "hero"
+  },
+  {
+   "fac": "neutral",
+   "file": "hobbs",
+   "name": "Hobbs",
+   "kind": "hero"
+  },
+  {
+   "fac": "neutral",
+   "file": "madcatlon",
+   "name": "Mad Cat-Lon",
+   "kind": "hero"
+  },
+  {
+   "fac": "neutral",
+   "file": "mercenarycaptain",
+   "name": "Mercenary Captain",
+   "kind": "hero"
+  },
+  {
+   "fac": "neutral",
+   "file": "ruka",
+   "name": "Ruka",
+   "kind": "hero"
+  },
+  {
+   "fac": "neutral",
+   "file": "skeletondrifter",
+   "name": "Skeleton Drifter",
+   "kind": "hero"
+  },
+  {
+   "fac": "neutral",
+   "file": "techhunter",
+   "name": "Tech Hunter",
+   "kind": "hero"
+  },
+  {
+   "fac": "shek",
+   "file": "bayan",
+   "name": "Bayan",
+   "kind": "leader"
+  },
+  {
+   "fac": "shek",
+   "file": "berserker",
+   "name": "Berserker",
+   "kind": "unit"
+  },
+  {
+   "fac": "shek",
+   "file": "chosen",
+   "name": "Kral's Chosen",
+   "kind": "hero"
+  },
+  {
+   "fac": "shek",
+   "file": "crossbow",
+   "name": "Admag Gate Crossbowman",
+   "kind": "unit"
+  },
+  {
+   "fac": "shek",
+   "file": "esata",
+   "name": "Esata the Stone Golem",
+   "kind": "leader"
+  },
+  {
+   "fac": "shek",
+   "file": "harpoon",
+   "name": "Admag Harpoon Crew",
+   "kind": "unit"
+  },
+  {
+   "fac": "shek",
+   "file": "legacy",
+   "name": "Kral's Legacy",
+   "kind": "special"
+  },
+  {
+   "fac": "shek",
+   "file": "scout",
+   "name": "Shek Scout",
+   "kind": "unit"
+  },
+  {
+   "fac": "shek",
+   "file": "seto",
+   "name": "Seto",
+   "kind": "leader"
+  },
+  {
+   "fac": "shek",
+   "file": "village",
+   "name": "Berserker Village",
+   "kind": "special"
+  },
+  {
+   "fac": "shek",
+   "file": "warrior",
+   "name": "Shek Warrior",
+   "kind": "unit"
+  },
+  {
+   "fac": "uc",
+   "file": "emperortengu",
+   "name": "Emperor Tengu",
+   "kind": "leader"
+  },
+  {
+   "fac": "uc",
+   "file": "empirenoble",
+   "name": "Empire Noble",
+   "kind": "unit"
+  },
+  {
+   "fac": "uc",
+   "file": "ladymerin",
+   "name": "Lady Merin",
+   "kind": "leader"
+  },
+  {
+   "fac": "uc",
+   "file": "longen",
+   "name": "Longen",
+   "kind": "leader"
+  },
+  {
+   "fac": "uc",
+   "file": "lordnagata",
+   "name": "Lord Nagata",
+   "kind": "leader"
+  },
+  {
+   "fac": "uc",
+   "file": "manhunter",
+   "name": "Manhunter",
+   "kind": "unit"
+  },
+  {
+   "fac": "uc",
+   "file": "ninjaguard",
+   "name": "Ninja Guard",
+   "kind": "unit"
+  },
+  {
+   "fac": "uc",
+   "file": "noblecaptain",
+   "name": "Noble Captain",
+   "kind": "unit"
+  },
+  {
+   "fac": "uc",
+   "file": "samurai",
+   "name": "Samurai",
+   "kind": "unit"
+  },
+  {
+   "fac": "uc",
+   "file": "samuraicaptain",
+   "name": "Samurai Captain",
+   "kind": "unit"
+  },
+  {
+   "fac": "uc",
+   "file": "samuraiheavy",
+   "name": "Samurai Heavy",
+   "kind": "hero"
+  },
+  {
+   "fac": "uc",
+   "file": "slavehunter",
+   "name": "Slave Hunter",
+   "kind": "unit"
+  }
+ ]
+}
